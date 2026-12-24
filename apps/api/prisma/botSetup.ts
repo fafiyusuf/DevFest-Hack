@@ -12,10 +12,11 @@ async function main() {
     secret_token: webhookSecret(),
     allowed_updates: UPDATES,
   });
-  await telegram.client.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Gebeya AI", web_app: { url: env.appUrl } } });
+  await telegram.client.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Gebeya Mini App", web_app: { url: env.appUrl } } });
   await telegram.client.call("setMyCommands", {
     commands: [
       { command: "start", description: "Start" },
+      { command: "sell", description: "Sell with Gebeya Mini App" },
       { command: "language", description: "አማርኛ / Afaan Oromoo / Soomaali / ትግርኛ / English" },
       { command: "login", description: "Seller dashboard" },
     ],

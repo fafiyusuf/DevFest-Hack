@@ -113,6 +113,11 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 **P2, only if all of that is finished:** safe negotiation, Telegram dark theme.
 **Cut:** voice search.
 
+## Latest change, 25 Dec
+
+- The product is now called **Gebeya Mini App** in the apps, the bot texts, the assistant and the docs. The bot's username stays @GebeyaaAI_bot.
+- Opening a shop has an optional Telegram channel field. If the channel cannot be connected, the shop still opens and the seller sees the reason with a link to try again. Checked in five languages in a browser at 360 px with simulated server replies; not yet with a real channel in Telegram.
+
 ## Phone check
 
 Use Android Telegram first, then Hulugram.
@@ -125,5 +130,5 @@ Use Android Telegram first, then Hulugram.
 6. Tap "Save for next time". Ask again from another account: the answer comes without the owner.
 7. As the owner, send a laptop photo with a caption. Check the draft, then confirm.
 8. As a new account, open Sell, open a shop and add a product. Share it, and open the link from another account.
-9. Add the bot to a test public channel, connect it under Sell, Channel, and post a product. Check the draft, publish it, edit the post, and check that the listing only changes after you agree.
+9. Add the bot to a test public channel, connect it under Sell, Channel (or in the optional field when opening a shop), and post a product. Check the draft, publish it, edit the post, and check that the listing only changes after you agree.
 10. Send `/login` as the owner. The link signs in once, and fails the second time.

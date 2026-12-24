@@ -1,3 +1,4 @@
+import { describe as describeListing } from "../src/ai/catalogue.js";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -466,6 +467,17 @@ describe("Telegram", () => {
     expect((await call("/telegram/webhook", { body: { update_id: 1 }, headers: { "X-Telegram-Bot-Api-Secret-Token": "wrong" } })).status).toBe(401);
   });
 
+  it("offers selling after any message, a language choice and /sell", async () => {
+    const lastButtons = (from: number) => JSON.stringify(sent.filter((item) => item.chatId === String(from)).at(-1)?.options?.buttons ?? []);
+    for (const act of [() => message(650, { text: "/start" }), () => message(650, { text: "hello" }), () => message(650, { text: "/sell" }), () => press(650, "lang:en")]) {
+      const before = sent.length;
+      await act();
+      await vi.waitFor(() => expect(sent.length).toBeGreaterThan(before));
+      expect(lastButtons(650)).toContain("?sell");
+      expect(lastButtons(650)).toContain("Sell with Gebeya Mini App");
+    }
+  });
+
   it("connects an owner with a single-use link and signs them in", async () => {
     const { url } = (await call("/seller/telegram-link", { cookie: sellerA, method: "POST" })).body;
     const start = `/start ${new URL(url).searchParams.get("start")}`;
@@ -590,6 +602,11 @@ describe("selling from Telegram", () => {
     const publish = () => call(`/merchant/imports/${omen.id}/publish`, { as: sara, body: { ...product, name: "HP Omen 16", brand: "HP", model: "Omen 16", priceEtb: 95000, usePhoto: false } });
     expect((await Promise.all([publish(), publish()])).map((item) => item.status).sort()).toEqual([201, 409]);
     expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ origin: "channel", sourceUrl: "https://t.me/sara_shop/1" }]);
+    // Buyers get the post's link, which names the channel.
+    const listed = (await call("/products?q=omen")).body;
+    expect(listed).toMatchObject([{ sourceUrl: "https://t.me/sara_shop/1" }]);
+    expect(describeListing(listed[0])).toMatchObject({ cameFrom: "Telegram channel @sara_shop" });
+    expect(describeListing({ ...listed[0], sourceUrl: null }).cameFrom).toContain("not from any Telegram channel");
 
     // An edited post proposes a change to the same listing.
     aiAnswers({ ...read, priceEtb: 90000 });

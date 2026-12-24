@@ -277,7 +277,7 @@ export function sellerRoutes(provider: AiProvider | null) {
     response.status(204).end();
   });
 
-  /** What shoppers looked for across Gebeya AI this week without a good match. No shopper is identified. */
+  /** What shoppers looked for across Gebeya Mini App this week without a good match. No shopper is identified. */
   router.get("/demand", async (_request, response) => {
     const rows = await prisma.searchLog.groupBy({
       by: ["wanted"],

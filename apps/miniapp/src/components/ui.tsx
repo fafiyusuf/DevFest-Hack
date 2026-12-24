@@ -1,6 +1,6 @@
-import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, Send, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { availabilityLabel, isIllustrative, orderLabel } from "../../../shared/format";
+import { availabilityLabel, channelOf, isIllustrative, orderLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
 import { apiAssetUrl } from "../api";
@@ -33,6 +33,18 @@ export function ProductImage({ product, className = "" }: { product: { name: str
 
 export function SampleTag({ className = "" }: { className?: string }) {
   return <span className={`rounded-full bg-gold-tint px-2 py-0.5 text-xs font-semibold text-gold ${className}`}>{t("common.sample")}</span>;
+}
+
+/** Says which Telegram channel a listing came from. Nothing for products added by hand. */
+export function ChannelTag({ sourceUrl, className = "" }: { sourceUrl?: string | null; className?: string }) {
+  const channel = channelOf(sourceUrl);
+  return (
+    channel && (
+      <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-[#1c6a96] ${className}`}>
+        <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{t("product.fromChannel", { channel })}</span>
+      </span>
+    )
+  );
 }
 
 export function Availability({ available }: { available: boolean | null }) {

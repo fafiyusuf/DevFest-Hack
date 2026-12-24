@@ -3,7 +3,7 @@ import { conditionLabel, etb, shortSpecs } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { Product } from "../api";
 import { useShared } from "../nav";
-import { Availability, ProductImage, SampleTag } from "./ui";
+import { Availability, ChannelTag, ProductImage, SampleTag } from "./ui";
 
 export function CompareToggle({ product }: { product: Product }) {
   const { compared, toggleCompare } = useShared();
@@ -33,6 +33,7 @@ export default function ProductCard({ product }: { product: Product }) {
           <span className="line-clamp-2 leading-snug font-semibold">{product.name}</span>
           <span className="mt-0.5 mb-2 truncate text-[13px] text-muted">{[conditionLabel(product.condition), shortSpecs(product.specs)].filter(Boolean).join(" · ")}</span>
           <span className="mt-auto">
+            <ChannelTag sourceUrl={product.sourceUrl} className="mb-0.5" />
             <Availability available={product.available} />
           </span>
         </span>

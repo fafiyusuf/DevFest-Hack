@@ -36,7 +36,7 @@ export function readShopper(request: Request): Shopper | null {
 }
 
 export const requireShopper: RequestHandler = (request, _response, next) => {
-  if (!readShopper(request)) throw new HttpError(401, "Open Gebeya AI inside Telegram to continue");
+  if (!readShopper(request)) throw new HttpError(401, "Open Gebeya Mini App inside Telegram to continue");
   next();
 };
 

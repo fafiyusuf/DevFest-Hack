@@ -1,4 +1,4 @@
-# Gebeya AI (ገበያ)
+# Gebeya Mini App (ገበያ)
 
 **We turn a Telegram shop's real catalogue into a shopping assistant that helps buyers choose and sends qualified requests back to the shop.**
 

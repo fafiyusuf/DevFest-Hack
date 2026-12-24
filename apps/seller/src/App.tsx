@@ -29,7 +29,7 @@ const NAV: { page: Page; label: TextKey; icon: LucideIcon }[] = [
 function Brand() {
   return (
     <p className="flex items-baseline gap-2 text-[17px] font-bold">
-      Gebeya AI <span className="text-sm font-medium opacity-80" lang="am">ገበያ</span>
+      Gebeya Mini App <span className="text-sm font-medium opacity-80" lang="am">ገበያ</span>
     </p>
   );
 }

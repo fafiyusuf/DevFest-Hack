@@ -77,6 +77,12 @@ const languageButton = (code: Language) => ({ text: t(code, "language.name"), ca
 // Five names do not fit in one row on a phone.
 const languageButtons: Button[][] = [LANGUAGES.slice(0, 2).map(languageButton), LANGUAGES.slice(2).map(languageButton)];
 
+/** Buying and selling, one tap each. Someone who has a shop goes to it, everyone else can open one. */
+const menu = (language: Language, shop: Shop | null): Button[][] => [
+  ...(openApp(language) ?? []),
+  ...(openApp(language, "?sell", shop ? "sell.seeShop" : "bot.sell") ?? []),
+];
+
 async function onMessage(provider: AiProvider | null, message: Message, user: z.output<typeof person>) {
   const chat = message.chat.id;
   const shop = await shopOf(user.id);
@@ -103,11 +109,11 @@ async function onMessage(provider: AiProvider | null, message: Message, user: z.
     if (product) return void (await send(chat, `${product.name}\n${product.priceEtb.toLocaleString("en-US")} ETB\n${product.shop.name}`, { buttons: openApp(language, `?product=${product.id}`) }));
   }
   if (text.startsWith("/start")) {
-    const buttons = [...(openApp(language) ?? []), ...((!shop && openApp(language, "?sell", "bot.sell")) || []), ...languageButtons];
-    return void (await send(chat, shop ? t(language, "bot.ownerHelp", { shop: shop.name }) : t(language, "bot.welcome"), { buttons }));
+    return void (await send(chat, shop ? t(language, "bot.ownerHelp", { shop: shop.name }) : t(language, "bot.welcome"), { buttons: [...menu(language, shop), ...languageButtons] }));
   }
+  if (text === "/sell") return void (await send(chat, shop ? t(language, "bot.ownerHelp", { shop: shop.name }) : t(language, "sell.intro"), { buttons: openApp(language, "?sell", shop ? "sell.seeShop" : "bot.sell") }));
   if (text === "/language") return void (await send(chat, t(language, "bot.chooseLanguage"), { buttons: languageButtons }));
-  if (!shop) return void (await send(chat, t(language, "bot.welcome"), { buttons: openApp(language) }));
+  if (!shop) return void (await send(chat, t(language, "bot.welcome"), { buttons: menu(language, null) }));
 
   if (text === "/login") {
     if (!env.sellerUrl) return void (await send(chat, t(language, "bot.noAddress")));
@@ -122,7 +128,7 @@ async function onMessage(provider: AiProvider | null, message: Message, user: z.
     const draft = await prisma.listingDraft.findFirst({ where: { telegramMessageId: repliedTo, shopId: shop.id, status: "open" } });
     if (draft) return draftListing(provider, { chat, shop, language, fileId: draft.photoFileId, caption: `${draft.caption}\n${text}`.trim(), draftId: draft.id });
   }
-  await send(chat, t(language, "bot.ownerHelp", { shop: shop.name }));
+  await send(chat, t(language, "bot.ownerHelp", { shop: shop.name }), { buttons: menu(language, shop) });
 }
 
 async function onAnswer(provider: AiProvider | null, id: string, text: string, chat: number, shop: Shop, language: Language) {
@@ -183,7 +189,7 @@ async function onButton(provider: AiProvider | null, query: { id: string; from: 
     const chosen = asLanguage(rest[0]);
     await prisma.telegramUser.upsert({ where: { id: String(chat) }, create: { id: String(chat), language: chosen }, update: { language: chosen } });
     if (shop) await prisma.shop.update({ where: { id: shop.id }, data: { ownerLanguage: chosen } });
-    return void (await send(chat, shop ? t(chosen, "bot.ownerHelp", { shop: shop.name }) : t(chosen, "bot.welcome"), { buttons: openApp(chosen) }));
+    return void (await send(chat, shop ? t(chosen, "bot.ownerHelp", { shop: shop.name }) : t(chosen, "bot.welcome"), { buttons: menu(chosen, shop) }));
   }
   // Everything below acts on a shop, and only on the shop this account is connected to.
   if (!shop) return;

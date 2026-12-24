@@ -95,7 +95,7 @@ const isAdmin = ({ status }: Member) => status === "creator" || status === "admi
 export async function verifyChannel(username: string, telegramUserId: string) {
   const client = telegram.client;
   if (!client) throw new HttpError(503, "The bot needs a token on the server");
-  if (!/^\d+$/.test(telegramUserId)) throw new HttpError(403, "Open Gebeya AI inside Telegram to connect a channel");
+  if (!/^\d+$/.test(telegramUserId)) throw new HttpError(403, "Open Gebeya Mini App inside Telegram to connect a channel");
   // Telegram answers 400 or 403 to a wrong name, or when the bot is not in the channel.
   const ask = async <T>(method: string, body: Record<string, unknown>) => {
     try {

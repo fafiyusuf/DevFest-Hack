@@ -1,4 +1,4 @@
-# Gebeya AI: project audit
+# Gebeya Mini App: project audit
 
 Audited on 24 December 2026 at commit `9700d8b` (`main`), before any code was changed.
 This file describes that starting point. The README describes the current state.

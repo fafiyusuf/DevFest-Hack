@@ -1,6 +1,6 @@
 import { ArrowUp, ChevronRight, PackageSearch, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { conditionLabel } from "../../../shared/format";
+import { channelOf, conditionLabel } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
 import LanguageSelect from "../../../shared/LanguageSelect";
 import { api, isPreview, type Product } from "../api";
@@ -37,7 +37,7 @@ export default function Home() {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const tests = FILTERS.filter((filter) => filters.includes(filter.label));
     return (products.data ?? []).filter((product) => {
-      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name].join(" ").toLowerCase();
+      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name, channelOf(product.sourceUrl)].join(" ").toLowerCase();
       return (
         words.every((word) => text.includes(word)) &&
         tests.every((filter) => filter.test(product)) &&
@@ -74,7 +74,7 @@ export default function Home() {
         <div className="relative px-4 pt-4 pb-6">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-baseline gap-2 text-[17px] font-bold whitespace-nowrap">
-              Gebeya AI <span className="text-sm font-medium text-saffron" lang="am">ገበያ</span>
+              Gebeya Mini App <span className="text-sm font-medium text-saffron" lang="am">ገበያ</span>
             </p>
             <LanguageSelect className="min-h-11 rounded-full border border-ivory/25 bg-forest px-3 text-sm font-medium text-ivory" />
           </div>

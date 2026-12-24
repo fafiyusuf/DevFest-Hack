@@ -25,7 +25,7 @@ export default function Login({ onSignedIn, picker, notice }: { onSignedIn: () =
         <div className="flex flex-1 flex-col justify-between gap-8 px-6 py-8 lg:px-12 lg:py-12">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[17px] font-bold">
-              Gebeya AI <span className="ml-1 text-sm font-medium opacity-80" lang="am">ገበያ</span>
+              Gebeya Mini App <span className="ml-1 text-sm font-medium opacity-80" lang="am">ገበያ</span>
             </p>
             {picker}
           </div>

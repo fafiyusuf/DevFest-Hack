@@ -5,7 +5,7 @@ import { t, type TextKey } from "../../../shared/i18n";
 import { useLoad } from "../../../shared/useLoad";
 import { api, type Recommendation } from "../api";
 import { CompareToggle } from "../components/ProductCard";
-import { Availability, ErrorNote, ProductImage, SampleTag } from "../components/ui";
+import { Availability, ChannelTag, ErrorNote, ProductImage, SampleTag } from "../components/ui";
 import { MAX_COMPARED, useShared } from "../nav";
 import { refresh } from "../searches";
 
@@ -29,6 +29,7 @@ function Pick({ item, best }: { item: Recommendation; best: boolean }) {
           <span className="block text-[13px] text-muted">
             {conditionLabel(product.condition)}, {product.shop.name}
           </span>
+          <ChannelTag sourceUrl={product.sourceUrl} className="mt-1" />
           <span className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted">
             <Availability available={product.available} />
             {product.confirmedAt && <span>{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
