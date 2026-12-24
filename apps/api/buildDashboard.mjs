@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 
 if (process.env.RENDER) {
   const root = fileURLToPath(new URL("../../", import.meta.url));
-  const { status } = spawnSync("npm", ["run", "build", "-w", "seller"], { cwd: root, stdio: "inherit", shell: true });
+  const npm = (command) => spawnSync(`npm ${command}`, { cwd: root, stdio: "inherit", shell: true }).status;
+  // An install inside apps/api leaves the dashboard's packages out. The API is named too, so its own packages stay.
+  const status = npm("install -w api -w seller --include=dev --no-save --no-audit --no-fund") || npm("run build -w seller");
   // The API still works without it, so a failure here must not stop the deployment.
   if (status !== 0) console.warn("The seller dashboard was not built. /seller/ will not be available.");
 }
