@@ -7,5 +7,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "prisma"]
+  "include": ["src", "prisma", "test", "vitest.config.ts"]
 }
