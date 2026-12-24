@@ -1,0 +1,13 @@
+{
+  "name": "divas",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,mini,seller \"npm:dev -w api\" \"npm:dev -w miniapp\" \"npm:dev -w seller\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
