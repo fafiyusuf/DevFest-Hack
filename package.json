@@ -5,9 +5,19 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -n api,mini,seller \"npm:dev -w api\" \"npm:dev -w miniapp\" \"npm:dev -w seller\""
+    "dev": "concurrently -n api,mini,seller \"npm:dev -w api\" \"npm:dev -w miniapp\" \"npm:dev -w seller\"",
+    "build": "npm run build --workspaces",
+    "start": "npm start -w api",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint .",
+    "test": "npm test -w api"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
-  }
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "type": "module"
 }

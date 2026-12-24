@@ -1,97 +1,148 @@
-import { useEffect, useState } from "react";
-import ProductCard from "./ProductCard";
-import { getProducts, type Product } from "./products";
+import { ReceiptText, Scale, Sparkles, Store, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, isPreview, type Product } from "./api";
+import { MAX_COMPARED, SharedContext, type ChatEntry, type Shared, type View } from "./nav";
+import { bindBackButton, initData } from "./telegram";
+import { useLoad } from "../../shared/useLoad";
+import Activity from "./views/Activity";
+import Assistant from "./views/Assistant";
+import Compare from "./views/Compare";
+import Home from "./views/Home";
+import ProductDetail from "./views/ProductDetail";
+import { NewThread, ThreadView } from "./views/ThreadView";
 
-type TelegramWebApp = {
-  initData: string;
-  ready(): void;
-  expand(): void;
-};
+const TABS: { view: View; label: string; icon: LucideIcon }[] = [
+  { view: { name: "home" }, label: "Shop", icon: Store },
+  { view: { name: "assistant" }, label: "Assistant", icon: Sparkles },
+  { view: { name: "activity" }, label: "Activity", icon: ReceiptText },
+];
 
-declare global {
-  interface Window {
-    Telegram?: { WebApp: TelegramWebApp };
+type HistoryState = { view: View; depth: number } | null;
+const fromHistory = () => (window.history.state as HistoryState) ?? { view: { name: "home" } as View, depth: 0 };
+
+function Screen({ view }: { view: View }) {
+  switch (view.name) {
+    case "home":
+      return <Home />;
+    case "assistant":
+      return <Assistant />;
+    case "activity":
+      return <Activity tab={view.tab} />;
+    case "product":
+      return <ProductDetail key={view.id} id={view.id} />;
+    case "compare":
+      return <Compare />;
+    case "thread":
+      return <ThreadView key={view.id} id={view.id} />;
+    case "ask":
+      return <NewThread key={view.product.id} product={view.product} />;
   }
 }
 
 export default function App() {
-  const [greeting, setGreeting] = useState("Guest (browser mode)");
-  const [query, setQuery] = useState("");
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Views live in browser history, so the phone's back gesture and Telegram's back button both work.
+  const [{ view, depth }, setPlace] = useState(fromHistory);
+  const config = useLoad(api.config, "config");
+  const [compared, setCompared] = useState<Product[]>([]);
+  const [chat, setChat] = useState<ChatEntry[]>([]);
+  const [thinking, setThinking] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const busy = useRef(false);
 
   useEffect(() => {
-    const webApp = window.Telegram?.WebApp;
-    if (!webApp) return;
-    webApp.ready();
-    webApp.expand();
-    if (!webApp.initData) return;
-
-    const controller = new AbortController();
-    fetch("/api/auth/telegram", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ initData: webApp.initData }),
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error("Telegram verification failed");
-        return response.json() as Promise<{ first_name: string }>;
-      })
-      .then((user) => setGreeting(`Hello, ${user.first_name}`))
-      .catch((cause: unknown) => {
-        if (cause instanceof Error && cause.name !== "AbortError") setGreeting("Telegram verification failed");
-      });
-    return () => controller.abort();
+    const onPop = () => setPlace(fromHistory());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      setError("");
-      getProducts(query, controller.signal)
-        .then(setProducts)
-        .catch((cause: unknown) => {
-          if (cause instanceof Error && cause.name !== "AbortError") setError("Could not load products. Please try again.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
+  const move = useCallback((next: View, method: "pushState" | "replaceState") => {
+    const place = { view: next, depth: fromHistory().depth + (method === "pushState" ? 1 : 0) };
+    window.history[method](place, "");
+    setPlace(place);
+    if (method === "pushState") window.scrollTo(0, 0);
+  }, []);
+  const go = useCallback((next: View) => move(next, "pushState"), [move]);
+  const replace = useCallback((next: View) => move(next, "replaceState"), [move]);
+  const back = useCallback(() => (fromHistory().depth > 0 ? window.history.back() : replace({ name: "home" })), [replace]);
+
+  useEffect(() => bindBackButton(depth > 0 ? back : null), [depth, back]);
+
+  const sendToAssistant = useCallback(
+    async (raw: string) => {
+      const message = raw.trim();
+      if (!message || busy.current) return;
+      busy.current = true;
+      setThinking(true);
+      setChatError("");
+      setChat([...chat, { role: "shopper", text: message }]);
+      const lastPicks = chat.findLast((entry) => entry.role === "assistant" && entry.recommendations.length > 0);
+      try {
+        const answer = await api.assistant({
+          message,
+          history: chat.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 2000) })),
+          shownProductIds: lastPicks?.role === "assistant" ? lastPicks.recommendations.map((item) => item.product.id) : [],
         });
-    }, query ? 250 : 0);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query]);
+        setChat((current) => [
+          ...current,
+          { role: "assistant", text: answer.reply, mode: answer.mode, recommendations: answer.recommendations, followUps: answer.followUps },
+        ]);
+      } catch (cause) {
+        setChatError(cause instanceof Error ? cause.message : "The assistant could not answer");
+      } finally {
+        busy.current = false;
+        setThinking(false);
+      }
+    },
+    [chat],
+  );
 
+  const toggleCompare = useCallback(
+    (product: Product) =>
+      setCompared((current) =>
+        current.some((item) => item.id === product.id)
+          ? current.filter((item) => item.id !== product.id)
+          : [...current, product].slice(-MAX_COMPARED),
+      ),
+    [],
+  );
+
+  const canOrder = !isPreview && (Boolean(initData) || Boolean(config.data?.demoShopper));
+  const shared = useMemo<Shared>(
+    () => ({ go, replace, back, canOrder, compared, toggleCompare, setCompared, chat, thinking, chatError, sendToAssistant }),
+    [go, replace, back, canOrder, compared, toggleCompare, chat, thinking, chatError, sendToAssistant],
+  );
+
+  const isTab = TABS.some((tab) => tab.view.name === view.name);
   return (
-    <main className="mx-auto min-h-screen max-w-lg bg-slate-50 px-4 pb-8 text-slate-900">
-      <header className="pt-8 pb-5">
-        <p className="text-sm font-semibold tracking-widest text-violet-700 uppercase">Gebeya AI</p>
-        <h1 className="mt-2 text-2xl font-bold">Find a laptop</h1>
-        <p className="mt-1 text-sm text-slate-600">{greeting}</p>
-        {new URLSearchParams(window.location.search).has("demo") && <p className="mt-2 text-sm font-medium text-amber-800">Offline sample preview</p>}
-      </header>
-
-      <label htmlFor="search" className="block text-sm font-medium">Search listings</label>
-      <input
-        id="search"
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search by name"
-        className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-violet-600"
-      />
-
-      <section className="mt-6 space-y-3" aria-live="polite">
-        {loading && <p className="text-slate-600">Loading products…</p>}
-        {!loading && error && <p className="rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
-        {!loading && !error && products.length === 0 && <p className="text-slate-600">No products found.</p>}
-        {!loading && !error && products.map((product) => <ProductCard key={product.id} product={product} />)}
-      </section>
-      <footer className="pt-8 text-center text-xs text-slate-500">Built by Divas</footer>
-    </main>
+    <SharedContext value={shared}>
+      <div className={`mx-auto min-h-dvh max-w-lg bg-ivory ${isTab ? "pb-16" : ""}`}>
+        <Screen view={view} />
+      </div>
+      {isTab && (
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg">
+          {compared.length > 0 && view.name === "home" && (
+            <button type="button" onClick={() => go({ name: "compare" })} className="btn-primary mx-4 mb-3 flex w-[calc(100%-2rem)] shadow-lg">
+              <Scale size={18} /> {compared.length === 1 ? "Choose one more to compare" : `Compare ${compared.length} products`}
+            </button>
+          )}
+          <nav aria-label="Main" className="grid h-16 grid-cols-3 border-t border-line bg-surface">
+            {TABS.map(({ view: target, label, icon: Icon }) => {
+              const active = view.name === target.name;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => !active && go(target)}
+                  className={`flex flex-col items-center justify-center gap-0.5 text-[13px] font-medium ${active ? "text-forest" : "text-muted"}`}
+                >
+                  <Icon size={21} strokeWidth={active ? 2.4 : 1.8} /> {label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      )}
+    </SharedContext>
   );
 }

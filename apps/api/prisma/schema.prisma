@@ -9,40 +9,116 @@ datasource db {
 }
 
 model Shop {
-  id       String    @id @default(cuid())
-  name     String
-  location String?
-  isSample Boolean   @default(false)
-  products Product[]
+  id             String         @id @default(cuid())
+  name           String
+  location       String?
+  description    String?
+  phone          String?
+  openingHours   String?
+  // Free-text policies. The AI business agent may only state what is written here.
+  deliveryPolicy String?
+  paymentPolicy  String?
+  returnPolicy   String?
+  agentEnabled   Boolean        @default(true)
+  isSample       Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  products       Product[]
+  sellers        Seller[]
+  conversations  Conversation[]
+}
+
+model Seller {
+  id           String          @id @default(cuid())
+  shopId       String
+  shop         Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  email        String          @unique
+  passwordHash String
+  createdAt    DateTime        @default(now())
+  sessions     SellerSession[]
+}
+
+model SellerSession {
+  tokenHash String   @id
+  sellerId  String
+  seller    Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([sellerId])
 }
 
 model Product {
-  id          String         @id @default(cuid())
-  shopId      String
-  shop        Shop           @relation(fields: [shopId], references: [id])
-  name        String
-  category    String
-  brand       String?
-  model       String?
-  priceEtb    Int
-  condition   String
-  specs       Json           @default("{}")
-  description String?
-  imageUrl    String?        // Cloudinary URL or illustrative sample image URL
-  available   Boolean?
-  sourceUrl   String?
-  isSample    Boolean        @default(false)
-  updatedAt   DateTime       @updatedAt
-  orders      OrderRequest[]
+  id            String         @id @default(cuid())
+  shopId        String
+  shop          Shop           @relation(fields: [shopId], references: [id])
+  name          String
+  category      String
+  brand         String?
+  model         String?
+  priceEtb      Int
+  condition     String
+  specs         Json           @default("{}")
+  description   String?
+  imageUrl      String? // Cloudinary URL or illustrative sample image URL
+  imagePublicId String? // Cloudinary id, needed to delete a replaced image
+  available     Boolean? // null means the seller has not confirmed stock
+  sourceUrl     String?
+  isSample      Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  archivedAt    DateTime? // set on delete, so past orders keep their product
+  orders        OrderRequest[]
+  conversations Conversation[]
+
+  @@index([shopId, archivedAt])
+  @@index([category, priceEtb])
 }
 
+// A request to a shop, never a payment.
 model OrderRequest {
   id             String   @id @default(cuid())
   productId      String
   product        Product  @relation(fields: [productId], references: [id])
   telegramUserId String
+  shopperName    String?
   quantity       Int      @default(1)
+  priceEtb       Int? // listed unit price when the request was made
   message        String?
-  status         String   @default("pending")
+  status         String   @default("pending") // pending | under_review | confirmed | rejected | cancelled
+  sellerNote     String?
   createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@index([telegramUserId, createdAt])
+  @@index([productId, status])
+}
+
+model Conversation {
+  id               String    @id @default(cuid())
+  shopId           String
+  shop             Shop      @relation(fields: [shopId], references: [id])
+  productId        String
+  product          Product   @relation(fields: [productId], references: [id])
+  telegramUserId   String
+  shopperName      String?
+  status           String    @default("ai") // ai | needs_seller | seller
+  escalationReason String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+  messages         Message[]
+
+  @@unique([productId, telegramUserId])
+  @@index([shopId, updatedAt])
+  @@index([telegramUserId, updatedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // shopper | agent | seller | system
+  text           String
+  escalated      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
 }
