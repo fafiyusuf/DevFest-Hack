@@ -15,7 +15,7 @@ All seeded shops and listings are **sample data** and are labelled that way in b
 | `apps/api` | Express REST API, Prisma schema, search and AI (`src/ai`), seller agent (`src/agent`), Telegram bot (`src/telegram`) |
 | `apps/shared` | Theme, types, formatting and the texts in five languages (`locales`) |
 
-React, TypeScript, Vite and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini and Voyage AI for AI, and Cloudinary for product photos.
+React, TypeScript, Vite, TanStack Query and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini and Voyage AI for AI, and Cloudinary for product photos.
 
 Read more: [architecture](docs/ARCHITECTURE.md), [one-page description](docs/ONE_PAGE.md), [AI usage](docs/AI_USAGE.md), [data, limits and costs](docs/DATA_AND_COSTS.md), [demo script](docs/DEMO_SCRIPT.md), [an AI mistake we caught](AI_MISTAKES.md), [status](STATUS.md).
 
