@@ -169,7 +169,7 @@ function WithShops({ tab }: { tab?: ActivityTab }) {
   const { searches, replace } = useShared();
   const orders = useLoad(api.orders, "orders", 8000);
   const threads = useLoad(api.threads, "threads", 8000);
-  const ready = !orders.loading && !threads.loading;
+  const ready = orders.fresh && threads.fresh;
 
   // Opens on whatever happened last, so nothing new hides behind another tab.
   const newest = useMemo(() => {

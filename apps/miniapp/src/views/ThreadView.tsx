@@ -152,7 +152,7 @@ export function NewThread({ product }: { product: Product }) {
   const threads = useLoad(api.threads, "threads");
   const existing = threads.data?.find((thread) => thread.product.id === product.id);
   if (existing) return <ThreadView id={existing.id} />;
-  if (threads.loading) {
+  if (!threads.fresh) {
     return (
       <>
         <TopBar title={product.shop.name} />

@@ -168,9 +168,9 @@ export function SellShop() {
     <>
       <TopBar title={t("s.nav.settings")} />
       <main className="p-4">
-        {me.loading && <Loading label={t("activity.loading")} />}
+        {!me.fresh && <Loading label={t("activity.loading")} />}
         {me.error && <ErrorNote message={me.error} onRetry={me.reload} />}
-        {me.data?.shop && <ShopForm me={me.data} onSaved={back} />}
+        {me.fresh && me.data?.shop && <ShopForm me={me.data} onSaved={back} />}
       </main>
     </>
   );

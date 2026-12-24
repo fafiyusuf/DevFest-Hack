@@ -3,7 +3,7 @@ import { Bot, ChartColumn, LayoutDashboard, LogOut, Menu, MessagesSquare, Packag
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useLanguage, type TextKey } from "../../shared/i18n";
 import LanguageSelect from "../../shared/LanguageSelect";
-import { useLoad } from "../../shared/useLoad";
+import { forgetAllBut, useLoad } from "../../shared/useLoad";
 import { api, ApiError, errorText, isPreview, type Me } from "./api";
 import { href, readHash, SessionContext, type Page, type Session } from "./nav";
 import { Loaded, SampleTag } from "./ui";
@@ -152,6 +152,10 @@ function SignedIn() {
     "me",
   );
   const { setData, reload } = load;
+  const signedOut = load.data === null;
+  useEffect(() => {
+    if (signedOut) void forgetAllBut("me");
+  }, [signedOut]);
   const [linkError, setLinkError] = useState("");
 
   useEffect(() => {
@@ -172,7 +176,11 @@ function SignedIn() {
     if (!token) return;
     window.history.replaceState(null, "", window.location.pathname);
     api.loginWithLink(token).then(
-      () => reload(),
+      async () => {
+        await reload();
+        // The link may belong to another shop than the one signed in here.
+        await forgetAllBut("me");
+      },
       (error: unknown) => setLinkError(errorText(error)),
     );
   }, [reload]);
