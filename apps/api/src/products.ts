@@ -42,12 +42,15 @@ export const sellerProduct = {
   embeddingStatus: true,
   createdAt: true,
   updatedAt: true,
+  confirmedAt: true,
+  origin: true,
+  sourceUrl: true,
 } as const;
 
 // Every product write goes through these two, so none can skip indexing. The embedding is made
 // before the response is sent: a saved product is searchable at once.
 
-export async function createProduct(shopId: string, data: ProductInput & { imageUrl?: string; imagePublicId?: string }) {
+export async function createProduct(shopId: string, data: ProductInput & { imageUrl?: string; imagePublicId?: string; origin?: "manual" | "photo" | "channel"; sourceUrl?: string }) {
   const { isSample } = await prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { isSample: true } });
   // A sample shop only has sample listings, whoever adds them.
   const { id } = await prisma.product.create({ data: { ...data, isSample, shopId }, select: { id: true } });

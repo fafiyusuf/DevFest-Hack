@@ -6,11 +6,11 @@ import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
 import { HttpError } from "../http.js";
-import { asLanguage, LANGUAGES, t } from "../i18n.js";
+import { asLanguage, LANGUAGES, t, type Language } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
-import type { Language } from "../ai/shopper.js";
 import { decideOrder } from "../orders.js";
 import { telegram, type Button, type SendOptions } from "./client.js";
+import { channelPost, importPost } from "./channel.js";
 import { openApp } from "./notify.js";
 import { describeDraft, missing, publishDraft, readPhoto, type Draft } from "./snap.js";
 
@@ -27,9 +27,12 @@ const messageSchema = z.object({
 const updateSchema = z.object({
   update_id: z.number(),
   message: messageSchema.optional(),
+  channel_post: channelPost.optional(),
+  edited_channel_post: channelPost.optional(),
   callback_query: z.object({ id: z.string(), from: person, data: z.string().optional(), message: z.object({ message_id: z.number() }).optional() }).optional(),
 });
 type Message = z.output<typeof messageSchema>;
+export const UPDATES = ["message", "callback_query", "channel_post", "edited_channel_post"];
 
 /** Used when TELEGRAM_WEBHOOK_SECRET is not set, so the webhook is never open. */
 export const webhookSecret = () => env.webhookSecret || crypto.createHash("sha256").update(`webhook:${env.botToken}`).digest("hex");
@@ -53,6 +56,7 @@ export async function handleUpdate(provider: AiProvider | null, raw: unknown) {
   }
   try {
     if (update.callback_query) await onButton(provider, update.callback_query);
+    else if (update.channel_post ?? update.edited_channel_post) await importPost(provider, (update.channel_post ?? update.edited_channel_post)!);
     else if (update.message?.from && update.message.chat.type === "private") await onMessage(provider, update.message, update.message.from);
   } catch (error) {
     console.error("Telegram update failed:", (error as Error).message);
@@ -69,7 +73,9 @@ async function languageOf(user: z.output<typeof person>, shop: Shop | null): Pro
   return asLanguage(saved?.language ?? user.language_code?.slice(0, 2));
 }
 
-const languageButtons: Button[][] = [LANGUAGES.map((code) => ({ text: t(code, "language.name"), callback_data: `lang:${code}` }))];
+const languageButton = (code: Language) => ({ text: t(code, "language.name"), callback_data: `lang:${code}` });
+// Five names do not fit in one row on a phone.
+const languageButtons: Button[][] = [LANGUAGES.slice(0, 2).map(languageButton), LANGUAGES.slice(2).map(languageButton)];
 
 async function onMessage(provider: AiProvider | null, message: Message, user: z.output<typeof person>) {
   const chat = message.chat.id;
@@ -82,14 +88,22 @@ async function onMessage(provider: AiProvider | null, message: Message, user: z.
     const shopId = await useLinkToken(connect[1], "connect");
     if (!shopId) return void (await send(chat, t(language, "bot.linkExpired")));
     // One Telegram account answers for one shop, so an earlier connection is released.
-    const [, connected] = await prisma.$transaction([
+    const telegramUserId = String(user.id);
+    const [, , connected] = await prisma.$transaction([
+      prisma.shopMember.deleteMany({ where: { OR: [{ telegramUserId }, { shopId, role: "owner" }] } }),
       prisma.shop.updateMany({ where: { ownerTelegramId: String(user.id) }, data: { ownerTelegramId: null } }),
-      prisma.shop.update({ where: { id: shopId }, data: { ownerTelegramId: String(user.id) } }),
+      prisma.shop.update({ where: { id: shopId }, data: { ownerTelegramId: telegramUserId } }),
+      prisma.shopMember.create({ data: { telegramUserId, shopId } }),
     ]);
     return void (await send(chat, t(asLanguage(connected.ownerLanguage), "bot.connected", { shop: connected.name }), { buttons: languageButtons }));
   }
+  const shared = text.match(/^\/start p_(\w+)$/);
+  if (shared) {
+    const product = await prisma.product.findFirst({ where: { id: shared[1], archivedAt: null }, include: { shop: true } });
+    if (product) return void (await send(chat, `${product.name}\n${product.priceEtb.toLocaleString("en-US")} ETB\n${product.shop.name}`, { buttons: openApp(language, `?product=${product.id}`) }));
+  }
   if (text.startsWith("/start")) {
-    const buttons = [...(openApp(language) ?? []), ...languageButtons];
+    const buttons = [...(openApp(language) ?? []), ...((!shop && openApp(language, "?sell", "bot.sell")) || []), ...languageButtons];
     return void (await send(chat, shop ? t(language, "bot.ownerHelp", { shop: shop.name }) : t(language, "bot.welcome"), { buttons }));
   }
   if (text === "/language") return void (await send(chat, t(language, "bot.chooseLanguage"), { buttons: languageButtons }));
@@ -202,7 +216,7 @@ export async function startPolling(provider: AiProvider | null) {
   let offset = 0;
   for (;;) {
     try {
-      const updates = await telegram.client!.call<{ update_id: number }[]>("getUpdates", { offset, timeout: 25, allowed_updates: ["message", "callback_query"] }, 35_000);
+      const updates = await telegram.client!.call<{ update_id: number }[]>("getUpdates", { offset, timeout: 25, allowed_updates: UPDATES }, 35_000);
       for (const update of updates) {
         offset = update.update_id + 1;
         void handleUpdate(provider, update);

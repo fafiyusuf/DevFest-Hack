@@ -1,11 +1,12 @@
-import { ArrowRight, Search, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronRight, PackageSearch, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { conditionLabel, etb } from "../../../shared/format";
+import { conditionLabel } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
 import LanguageSelect from "../../../shared/LanguageSelect";
 import { api, isPreview, type Product } from "../api";
 import ProductCard from "../components/ProductCard";
-import { Empty, ErrorNote, Loading, SampleTag } from "../components/ui";
+import PriceRangeBar from "../components/PriceRangeBar";
+import { CardSkeletons, Empty, ErrorNote, SampleTag, Sheet } from "../components/ui";
 import { useShared } from "../nav";
 import { displayName } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
@@ -19,11 +20,6 @@ const FILTERS: { label: TextKey; test: (product: Product) => boolean }[] = [
   { label: "filter.new", test: (product) => product.condition === "new" },
 ];
 
-const chip = (active: boolean) =>
-  `min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-medium transition-colors ${
-    active ? "border-forest bg-forest text-surface" : "border-line bg-surface"
-  }`;
-
 export default function Home() {
   const { go, sendToAssistant } = useShared();
   const [need, setNeed] = useState("");
@@ -31,6 +27,7 @@ export default function Home() {
   const [filters, setFilters] = useState<TextKey[]>([]);
   const [shopId, setShopId] = useState("");
   const [category, setCategory] = useState("");
+  const [filtering, setFiltering] = useState(false);
   const products = useLoad(api.products, "products");
   const shops = useLoad(api.shops, "shops");
   const ranges = useLoad(api.priceRanges, "ranges");
@@ -62,23 +59,30 @@ export default function Home() {
   };
   const toggle = (label: TextKey) => setFilters((current) => (current.includes(label) ? current.filter((item) => item !== label) : [...current, label]));
   const range = ranges.data?.[0];
-  const shop = shops.data?.find((item) => item.id === shopId);
+  const active = filters.length + (shopId ? 1 : 0) + (query.trim() ? 1 : 0);
+  function clear() {
+    setQuery("");
+    setFilters([]);
+    setShopId("");
+    setCategory("");
+  }
 
   return (
     <>
-      <header className="bg-forest-deep text-ivory">
-        <div className="px-4 pt-5 pb-6">
+      <header className="relative overflow-hidden bg-forest-deep text-ivory">
+        <div aria-hidden="true" className="weave animate-weave absolute inset-0 opacity-20 [mask-image:linear-gradient(200deg,black,transparent_65%)]" />
+        <div className="relative px-4 pt-4 pb-6">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-baseline gap-2 text-[17px] font-bold whitespace-nowrap">
-              Gebeya AI <span className="text-sm font-medium opacity-80" lang="am">ገበያ</span>
+              Gebeya AI <span className="text-sm font-medium text-saffron" lang="am">ገበያ</span>
             </p>
-            <LanguageSelect className="min-h-11 rounded-control border border-ivory/30 bg-forest px-3 text-[15px] font-medium text-ivory" />
+            <LanguageSelect className="min-h-11 rounded-full border border-ivory/25 bg-forest px-3 text-sm font-medium text-ivory" />
           </div>
-          <h1 className="mt-5 text-[26px] leading-tight font-semibold text-balance">
+          <h1 className="mt-7 text-[32px] leading-[1.1] font-bold tracking-tight text-balance">
             {displayName ? t("home.titleName", { name: displayName }) : t("home.title")}
           </h1>
-          <p className="mt-1.5 text-[15px] opacity-85">{t("home.subtitle")}</p>
-          <form onSubmit={submit} className="mt-4 flex gap-2 rounded-card bg-surface p-1.5">
+          <form onSubmit={submit} className="mt-5 flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4 shadow-float">
+            <Sparkles size={20} className="shrink-0 text-forest" aria-hidden="true" />
             <label htmlFor="need" className="sr-only">
               {t("home.describe")}
             </label>
@@ -89,89 +93,51 @@ export default function Home() {
               maxLength={1000}
               enterKeyHint="send"
               placeholder={t("home.placeholder")}
-              className="min-w-0 flex-1 bg-transparent px-2.5 text-base text-ink outline-none placeholder:text-muted"
+              className="min-h-12 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted"
             />
-            <button type="submit" disabled={!need.trim()} className="btn-primary px-3.5">
-              <Sparkles size={18} /> {t("home.ask")}
+            <button type="submit" disabled={!need.trim()} aria-label={t("home.ask")} className="grid size-12 shrink-0 place-items-center rounded-full bg-saffron text-ink transition duration-150 active:scale-90 disabled:bg-line disabled:text-muted">
+              <ArrowUp size={22} strokeWidth={2.4} />
             </button>
           </form>
+          {!isPreview && (
+            <ul className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4" aria-label={t("home.examples")}>
+              {EXAMPLES.map((example) => (
+                <li key={example} className="shrink-0">
+                  <button type="button" onClick={() => ask(t(example))} className="min-h-11 rounded-full border border-ivory/25 bg-forest/80 px-4 text-sm font-medium whitespace-nowrap transition duration-150 active:scale-[0.97]">
+                    {t(example)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div className="tibeb" />
+        <div className="tibeb animate-weave" />
       </header>
 
-      <main className="px-4 pt-4">
+      <main className="px-4 pt-5">
         {isPreview && <p className="mb-4 rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">{t("home.preview")}</p>}
 
-        {!isPreview && (
-          <ul className="space-y-1" aria-label={t("home.examples")}>
-            {EXAMPLES.map((example) => (
-              <li key={example}>
-                <button type="button" onClick={() => ask(t(example))} className="flex min-h-10 w-full items-center gap-2 text-left text-[15px] text-forest">
-                  <ArrowRight size={16} className="shrink-0" /> {t(example)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {range && (
-          <button
-            type="button"
-            onClick={() => go({ name: "product", id: range.productId })}
-            className="mt-4 block w-full border-y border-line py-3.5 text-left"
-          >
-            <span className="flex items-center justify-between gap-2 text-sm text-muted">
-              {t("home.samePrices")} {range.isSample && <SampleTag />}
-            </span>
-            <span className="mt-1 block leading-snug">
-              {t("home.range", { name: range.name, count: range.count, shops: range.shopCount, low: etb(range.lowest), high: etb(range.highest) })}
-            </span>
-          </button>
-        )}
-
-        <section className="mt-6" aria-labelledby="listings">
-          <div className="flex items-baseline justify-between">
-            <h2 id="listings" className="text-lg font-semibold">
+        <section aria-labelledby="listings">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="listings" className="text-xl font-bold">
               {t("home.listings")}
             </h2>
-            {products.data && <span className="text-sm text-muted">{t("home.count", { shown: visible.length, total: products.data.length })}</span>}
+            <button type="button" onClick={() => setFiltering(true)} className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold shadow-card transition duration-150 active:scale-[0.97]">
+              <SlidersHorizontal size={16} /> {t("home.filters")}
+              {active > 0 && <span className="grid size-5 place-items-center rounded-full bg-forest text-xs text-surface">{active}</span>}
+            </button>
           </div>
-          <div className="relative mt-2">
-            <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              aria-label={t("home.search")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("home.search")}
-              className="field pl-10"
-            />
-          </div>
-          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
-            {categories.length > 1 &&
-              categories.map((item) => (
-                <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(category === item ? "" : item)} className={chip(category === item)}>
-                  {item}
+          {categories.length > 1 && (
+            <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+              {["", ...categories].map((item) => (
+                <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className="chip max-w-44 truncate">
+                  {item || t("s.enq.all")}
                 </button>
               ))}
-            {FILTERS.map(({ label }) => (
-              <button key={label} type="button" aria-pressed={filters.includes(label)} onClick={() => toggle(label)} className={chip(filters.includes(label))}>
-                {t(label)}
-              </button>
-            ))}
-            {shops.data?.map((item) => (
-              <button key={item.id} type="button" aria-pressed={shopId === item.id} onClick={() => setShopId(shopId === item.id ? "" : item.id)} className={chip(shopId === item.id)}>
-                {item.name}
-              </button>
-            ))}
-          </div>
-          {shop && (
-            <p className="mt-3 text-sm text-muted">
-              {shop.description} {shop.location}
-            </p>
+            </div>
           )}
 
-          {products.loading && <Loading label={t("home.loading")} />}
+          {products.loading && <CardSkeletons label={t("home.loading")} />}
           {products.error && (
             <div className="mt-4">
               <ErrorNote message={products.error} onRetry={products.reload} />
@@ -179,18 +145,76 @@ export default function Home() {
           )}
           {products.data && visible.length === 0 && (
             <Empty
+              icon={PackageSearch}
               title={products.data.length ? t("home.noMatch") : t("home.none")}
               text={products.data.length ? t("home.noMatchText") : t("home.noneText")}
-            />
+            >
+              {products.data.length > 0 && (
+                <button type="button" onClick={clear} className="btn-secondary">
+                  {t("home.clear")}
+                </button>
+              )}
+            </Empty>
           )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {visible.map((product) => (
+            {visible.slice(0, 4).map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+            {range && !active && !category && (
+              <button type="button" onClick={() => go({ name: "product", id: range.productId })} className="panel col-span-full p-4 text-left transition-transform duration-150 active:scale-[0.98]">
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold text-gold">
+                  {t("home.samePrices")} {range.isSample && <SampleTag />}
+                </span>
+                <span className="mt-1 flex items-center justify-between gap-2 text-lg leading-snug font-bold">
+                  {range.name} <ChevronRight size={20} className="shrink-0 text-muted" />
+                </span>
+                <span className="mb-3 block text-sm text-muted">{t("home.rangeCount", { count: range.count, shops: range.shopCount })}</span>
+                <PriceRangeBar lowest={range.lowest} highest={range.highest} prices={[range.lowest, range.highest]} />
+              </button>
+            )}
+            {visible.slice(4).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </section>
         <footer className="py-8 text-center text-[13px] text-muted">{t("home.footer")}</footer>
       </main>
+
+      {filtering && (
+        <Sheet title={t("home.filters")} onClose={() => setFiltering(false)}>
+          <div className="relative mt-4">
+            <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+            <input type="search" aria-label={t("home.search")} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("home.search")} className="field pl-10" />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {FILTERS.map(({ label }) => (
+              <button key={label} type="button" aria-pressed={filters.includes(label)} onClick={() => toggle(label)} className="chip">
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          {shops.data && shops.data.length > 0 && (
+            <>
+              <h3 className="mt-5 font-semibold">{t("compare.seller")}</h3>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {shops.data.map((item) => (
+                  <button key={item.id} type="button" aria-pressed={shopId === item.id} onClick={() => setShopId(shopId === item.id ? "" : item.id)} className="chip max-w-full truncate">
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="mt-6 flex gap-2">
+            <button type="button" onClick={clear} className="btn-secondary px-3">
+              {t("home.clear")}
+            </button>
+            <button type="button" onClick={(event) => event.currentTarget.closest("dialog")?.close()} className="btn-primary flex-1 px-3">
+              {t("home.show", { n: visible.length })}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </>
   );
 }

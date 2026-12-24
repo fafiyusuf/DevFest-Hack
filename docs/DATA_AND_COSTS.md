@@ -4,15 +4,16 @@
 
 - Every shop and listing is **sample data** made for this project, and is labelled so in both apps. Prices are not real market prices.
 - Laptop pictures are generated illustrations.
-- "Listed prices" describe the listings on Gebeya AI only. They are not a market value. Fewer than 3 comparable listings show "not enough data", and 3 or 4 are marked as limited.
-- We do not scrape other sites or Telegram channels.
+- "Listed prices" describe the listings on Gebeya AI only. They are not a market value. A comparison needs at least 3 comparable listings from at least 2 shops, confirmed by the seller in the last 45 days. Otherwise it shows "not enough data", and 3 or 4 are marked as limited. Sample and real listings are never compared with each other. Prices far outside the group, such as typing errors, are left out.
+- We do not scrape other sites or channels. A seller can connect their own public channel, and Telegram then sends the bot its new and edited posts. We keep the text without phone numbers, the link to the post and when it was posted. Older posts are not imported, and we cannot see deletions, so the seller removes sold products.
+- There is no price history, because we have not observed prices over time.
 - Searches are logged without any shopper id, to show shops what people did not find. A shopper's own search history (the last 20) stays on their device.
 
 ## Limits
 
 - Tested with 16 laptops. Search quality on a large or mixed catalogue is unknown.
 - The number check covers prices and other numbers, not every possible claim.
-- Amharic and Afaan Oromo texts have not been reviewed by a native speaker.
+- Amharic, Afaan Oromo, Somali and Tigrinya texts have not been reviewed by a native speaker. In our live tests the AI wrote Somali and Tigrinya less naturally than Amharic.
 
 ## Cost for 1,000 conversations
 

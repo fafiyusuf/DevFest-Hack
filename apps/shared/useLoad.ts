@@ -1,46 +1,46 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
-/** Loads data, keeps it while refreshing, and optionally polls while the page is visible. */
+/** One cache per app. Going back to a screen shows what was there, and refreshes it. */
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Screens show the error with a "try again" button, also when the phone says it is offline.
+      retry: false,
+      networkMode: "always",
+    },
+  },
+});
+
+/** Loads data through TanStack Query, keeps it while refreshing, and optionally polls while the page is visible. */
 export function useLoad<T>(load: () => Promise<T>, key: string, pollMs?: number) {
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key });
-  const loadRef = useRef(load);
-  const latest = useRef(0);
-  useEffect(() => {
-    loadRef.current = load;
-  });
+  const client = useQueryClient();
+  const { data, error, refetch, isFetchedAfterMount } = useQuery<T>({ queryKey: [key], queryFn: load, refetchInterval: pollMs ?? false });
 
   const reload = useCallback(async () => {
-    const turn = ++latest.current;
-    try {
-      const data = await loadRef.current();
-      if (turn === latest.current) setState({ key, data });
-    } catch (cause) {
-      // A failed refresh keeps what is already on screen.
-      const error = cause instanceof Error ? cause.message : "Something went wrong";
-      if (turn === latest.current) setState((current) => (current.key === key && current.data !== undefined ? current : { key, error }));
-    }
-  }, [key]);
-
-  useEffect(() => {
-    void reload();
-    const timer = pollMs ? window.setInterval(() => !document.hidden && void reload(), pollMs) : undefined;
-    return () => {
-      // `latest` is a counter, not a DOM node: raising it makes any running request stale.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      latest.current++;
-      window.clearInterval(timer);
-    };
-  }, [reload, pollMs]);
+    await refetch();
+  }, [refetch]);
 
   /** Shows a result the caller already has, and ignores any older request still running. */
   const setData = useCallback(
-    (data: T) => {
-      latest.current++;
-      setState({ key, data });
+    (next: T) => {
+      void client.cancelQueries({ queryKey: [key] });
+      client.setQueryData<T>([key], () => next);
     },
-    [key],
+    [client, key],
   );
 
-  const current = state.key === key ? state : { key };
-  return { data: current.data, error: current.error, loading: current.data === undefined && !current.error, reload, setData };
+  return {
+    data,
+    // A failed refresh keeps what is already on screen.
+    error: data === undefined && error ? error.message || "Something went wrong" : undefined,
+    loading: data === undefined && !error,
+    /** False while only an earlier visit's data is shown. Forms wait for it, so they never start from old values. */
+    fresh: isFetchedAfterMount,
+    reload,
+    setData,
+  };
 }
+
+/** Everything one account loaded, so the next account on this device starts empty. */
+export const forgetAllBut = (kept: string) => queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== kept });

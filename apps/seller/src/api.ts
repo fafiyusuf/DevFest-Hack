@@ -1,66 +1,18 @@
 import { demoProducts } from "../../demo-products";
-import { t, type Language, type TextKey } from "../../shared/i18n";
-import type { Message, OrderStatus, Product as BaseProduct, ThreadProduct, ThreadStatus } from "../../shared/types";
+import { t, type TextKey } from "../../shared/i18n";
+import type { Escalation, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread } from "../../shared/types";
 
+export type { Escalation, ProductInput };
+export type Shop = SellerShop;
+export type Order = SellerOrder;
 export type Product = BaseProduct & { requests: number; enquiries: number; embeddingStatus?: "pending" | "ready" | "failed" };
-export type ProductInput = Pick<
-  BaseProduct,
-  "name" | "category" | "brand" | "model" | "priceEtb" | "condition" | "available" | "description" | "specs"
->;
-export type Shop = {
-  id: string;
-  name: string;
-  location: string | null;
-  description: string | null;
-  phone: string | null;
-  openingHours: string | null;
-  deliveryPolicy: string | null;
-  paymentPolicy: string | null;
-  returnPolicy: string | null;
-  agentEnabled: boolean;
-  ownerLanguage: Language;
-  isSample: boolean;
-};
-export type Me = { email: string; shop: Shop; aiConfigured: boolean; telegramConnected: boolean; uploadsConfigured: boolean };
-export type Order = {
-  id: string;
-  shopperName: string | null;
-  quantity: number;
-  priceEtb: number | null;
-  message: string | null;
-  status: OrderStatus;
-  sellerNote: string | null;
-  createdAt: string;
-  product: Pick<BaseProduct, "id" | "name" | "imageUrl" | "priceEtb" | "available" | "isSample">;
-};
-export type Thread = {
-  id: string;
-  status: ThreadStatus;
-  escalationReason: string | null;
-  shopperName: string | null;
-  createdAt: string;
-  updatedAt: string;
-  product: ThreadProduct;
-  messages: Message[];
-  summary: string | null;
-  runs: Run[];
-  escalations: Escalation[];
-};
+export type Me = { email: string | null; shop: Shop; aiConfigured: boolean; telegramConnected: boolean; uploadsConfigured: boolean };
+export type Thread = SellerThread & { summary: string | null; runs: Run[] };
 export type Step =
   | { type: "tool"; tool: string; args: unknown; result: unknown; ms: number }
   | { type: "blocked"; reason: string; text: string }
   | { type: "decision"; text: string };
 export type Run = { id: string; steps: Step[]; outcome: "replied" | "asked_owner" | "failed"; latencyMs: number; tokens: number; createdAt: string };
-export type Escalation = {
-  id: string;
-  question: string;
-  customerText: string;
-  reason: string | null;
-  status: "open" | "answered" | "closed";
-  sellerAnswer: string | null;
-  saveState: "none" | "offered" | "saved" | "skipped";
-  createdAt: string;
-};
 export type Knowledge = { id: string; question: string; answer: string; kind: "fact" | "stock"; expiresAt: string | null; product: { id: string; name: string } | null };
 export type Stats = {
   products: number;

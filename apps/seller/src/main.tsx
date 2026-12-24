@@ -1,8 +1,10 @@
 import { StyleProvider } from "@ant-design/cssinjs";
+import { QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App as AntApp, ConfigProvider } from "antd";
 import { suggestLanguage } from "../../shared/i18n";
+import { queryClient } from "../../shared/useLoad";
 import App from "./App";
 import "./index.css";
 
@@ -36,7 +38,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <StyleProvider layer>
       <ConfigProvider theme={theme}>
         <AntApp>
-          <App />
+          <QueryClientProvider client={queryClient}>
+            <App />
+          </QueryClientProvider>
         </AntApp>
       </ConfigProvider>
     </StyleProvider>

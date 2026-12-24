@@ -3,6 +3,7 @@
 ```mermaid
 flowchart LR
   shopper([Shopper]) --> mini[Telegram Mini App]
+  owner --> mini
   owner([Shop owner]) --> dash[Seller dashboard]
   owner <--> bot[Telegram bot]
   mini --> api[Express API]
@@ -29,7 +30,7 @@ One Node.js server hosts the API, the Mini App at `/` and the dashboard at `/sel
 4. The reranker scores the top 30, and up to 5 are kept. If none scores high enough, they are labelled as the closest listings.
 5. The model explains the choice. The server rejects product ids it was not given and numbers that are not in the data. Cards show price and specifications from the database.
 
-Without Voyage, search falls back to keywords. If Gemini fails, other Gemini keys and then Groq are tried within a short time limit (`apps/api/src/ai/failover.ts`). If all fail, the shopper gets plain results and a notice.
+Several Voyage keys take turns for embeddings and reranking, and a key over its limit is skipped for 20 seconds (`apps/api/src/ai/voyage.ts`). Without Voyage, search falls back to keywords. If Gemini fails, other Gemini keys and then Groq are tried within a short time limit (`apps/api/src/ai/failover.ts`). If all fail, the shopper gets plain results and a notice.
 
 ## Ask the owner once
 
@@ -53,6 +54,21 @@ sequenceDiagram
 ```
 
 The conversation, open questions, pending orders and every agent step are stored in the database, so the agent can stop, wait for a person and continue after a restart.
+
+## Selling from Telegram
+
+The Mini App sends Telegram's signed `initData` with every request. The server checks the signature, looks up the account in `ShopMember` and takes the shop from there, so a request cannot name another shop. Email accounts are linked only by opening a one-time link from the dashboard, never by a matching name.
+
+```mermaid
+flowchart LR
+  post[Post in the shop's public channel] -->|webhook| queue[Draft in ImportCandidate]
+  queue --> check{Seller checks it}
+  check -->|Publish| product[Product, linked to the post]
+  check -->|Not a product| gone[Dismissed]
+  product -.->|post edited| queue
+```
+
+A post is identified by channel and message number, so it is imported once. An edit proposes a change and never changes the listing by itself. Connecting a channel and publishing from it both ask Telegram whether the person and the bot are administrators.
 
 ## Rules enforced in code
 

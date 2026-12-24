@@ -3,7 +3,7 @@ import { Bot, ChartColumn, LayoutDashboard, LogOut, Menu, MessagesSquare, Packag
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useLanguage, type TextKey } from "../../shared/i18n";
 import LanguageSelect from "../../shared/LanguageSelect";
-import { useLoad } from "../../shared/useLoad";
+import { forgetAllBut, useLoad } from "../../shared/useLoad";
 import { api, ApiError, errorText, isPreview, type Me } from "./api";
 import { href, readHash, SessionContext, type Page, type Session } from "./nav";
 import { Loaded, SampleTag } from "./ui";
@@ -67,7 +67,7 @@ function Navigation({ me, page, counts, onLogout }: { me: Me; page: Page; counts
       <div className="border-t border-forest px-5 py-4">
         <LanguagePicker />
         <p className="mt-3 font-semibold">{me.shop.name}</p>
-        <p className="truncate text-[13px] opacity-80">{me.email}</p>
+        {me.email && <p className="truncate text-[13px] opacity-80">{me.email}</p>}
         <button type="button" onClick={onLogout} className="mt-2 flex min-h-9 items-center gap-2 text-sm opacity-90 hover:opacity-100">
           <LogOut size={16} /> {t("s.signOut")}
         </button>
@@ -152,6 +152,10 @@ function SignedIn() {
     "me",
   );
   const { setData, reload } = load;
+  const signedOut = load.data === null;
+  useEffect(() => {
+    if (signedOut) void forgetAllBut("me");
+  }, [signedOut]);
   const [linkError, setLinkError] = useState("");
 
   useEffect(() => {
@@ -172,7 +176,11 @@ function SignedIn() {
     if (!token) return;
     window.history.replaceState(null, "", window.location.pathname);
     api.loginWithLink(token).then(
-      () => reload(),
+      async () => {
+        await reload();
+        // The link may belong to another shop than the one signed in here.
+        await forgetAllBut("me");
+      },
       (error: unknown) => setLinkError(errorText(error)),
     );
   }, [reload]);

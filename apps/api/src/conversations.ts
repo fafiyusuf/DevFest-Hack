@@ -2,9 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { runAgent, type AgentRequest, type AgentResult, type AgentTurn } from "./agent/agent.js";
 import type { PendingOrder } from "./agent/tools.js";
 import { AiError, type AiProvider } from "./ai/provider.js";
-import type { Language } from "./ai/shopper.js";
 import { prisma } from "./db.js";
-import { asLanguage, guessLanguage, t } from "./i18n.js";
+import { asLanguage, guessLanguage, t, type Language } from "./i18n.js";
 import { notifyOwnerOfQuestion, notifyShopper } from "./telegram/notify.js";
 
 const messages = {

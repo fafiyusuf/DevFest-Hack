@@ -1,8 +1,10 @@
 import { createContext, useContext } from "react";
-import type { Recommendation, Product } from "./api";
+import type { ImportCandidate, Product, Recommendation, SellerProduct } from "./api";
 import type { SavedSearch } from "./searches";
 
 export type ActivityTab = "searches" | "messages" | "requests";
+
+export type SellTab = "products" | "orders" | "questions" | "channel";
 
 export type View =
   | { name: "home" }
@@ -11,7 +13,12 @@ export type View =
   | { name: "product"; id: string }
   | { name: "compare" }
   | { name: "thread"; id: string }
-  | { name: "ask"; product: Product };
+  | { name: "ask"; product: Product }
+  | { name: "sell"; tab?: SellTab }
+  | { name: "sellShop" }
+  /** A new product, an edit, or a channel post to publish. */
+  | { name: "sellProduct"; product?: SellerProduct; post?: ImportCandidate }
+  | { name: "sellThread"; id: string };
 
 export type ChatEntry =
   | { role: "shopper"; text: string }

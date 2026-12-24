@@ -4,6 +4,21 @@ export const MIN_COMPARABLE = 3;
 /** From here on a range is shown without the "limited data" label. */
 export const GOOD_COMPARABLE = 5;
 
+/** Several listings from one shop are one opinion about the price. */
+export const MIN_SHOPS = 2;
+/** Prices nobody has stood by for this long are left out. */
+const FRESH_MS = 45 * 24 * 60 * 60 * 1000;
+
+const current = () => ({ archivedAt: null, OR: [{ available: true }, { available: null }], confirmedAt: { gt: new Date(Date.now() - FRESH_MS) } });
+
+/** Drops prices that can only be typing errors or another currency, such as 450 among 45,000s. */
+function withoutTypos<Row extends { priceEtb: number }>(rows: Row[]) {
+  if (rows.length < MIN_COMPARABLE) return rows;
+  const middle = [...rows].sort((a, b) => a.priceEtb - b.priceEtb)[Math.floor(rows.length / 2)].priceEtb;
+  return rows.filter((row) => row.priceEtb >= middle / 4 && row.priceEtb <= middle * 4);
+}
+const shops = (rows: { shopId: string }[]) => new Set(rows.map((row) => row.shopId)).size;
+
 type Listing = {
   id: string;
   priceEtb: number;
@@ -12,7 +27,7 @@ type Listing = {
   shopName: string;
   sourceUrl: string | null;
   isSample: boolean;
-  updatedAt: Date;
+  confirmedAt: Date;
   specs: unknown;
 };
 
@@ -39,6 +54,7 @@ export async function comparableListings(product: {
   model: string | null;
   condition: string;
   specs: unknown;
+  isSample: boolean;
 }) {
   let all: Listing[] = [];
   if (product.brand && product.model) {
@@ -48,29 +64,32 @@ export async function comparableListings(product: {
         category: { equals: product.category, mode: "insensitive" },
         brand: { equals: product.brand, mode: "insensitive" },
         model: { equals: product.model, mode: "insensitive" },
-        archivedAt: null,
-        OR: [{ available: true }, { available: null }],
+        ...current(),
+        // Fictional listings never count towards a real price, or the other way round.
+        isSample: product.isSample,
       },
-      select: { id: true, priceEtb: true, condition: true, specs: true, sourceUrl: true, isSample: true, updatedAt: true, shop: { select: { id: true, name: true } } },
+      select: { id: true, priceEtb: true, condition: true, specs: true, sourceUrl: true, isSample: true, confirmedAt: true, shop: { select: { id: true, name: true } } },
       orderBy: { priceEtb: "asc" },
     });
-    all = rows
+    all = withoutTypos(rows
       .filter((row) => ["ramGb", "storageGb"].every((key) => spec(row.specs, key) === spec(product.specs, key)))
       .map(({ shop, ...row }) => ({ ...row, shopId: shop.id, shopName: shop.name }))
       // The same shop listing the same thing at the same price twice is one offer.
-      .filter((row, index, list) => list.findIndex((other) => other.shopId === row.shopId && other.priceEtb === row.priceEtb && other.condition === row.condition) === index);
+      .filter((row, index, list) => list.findIndex((other) => other.shopId === row.shopId && other.priceEtb === row.priceEtb && other.condition === row.condition) === index));
   }
   const sameCondition = all.filter((row) => row.condition === product.condition);
-  const match = sameCondition.length >= MIN_COMPARABLE ? ("same_condition" as const) : ("any_condition" as const);
+  const enough = (rows: Listing[]) => rows.length >= MIN_COMPARABLE && shops(rows) >= MIN_SHOPS;
+  const match = enough(sameCondition) ? ("same_condition" as const) : ("any_condition" as const);
   const listings = match === "same_condition" ? sameCondition : all;
-  const dates = listings.map((row) => row.updatedAt.getTime());
+  const dates = listings.map((row) => row.confirmedAt.getTime());
   return {
     minimumListings: MIN_COMPARABLE,
     count: listings.length,
-    shopCount: new Set(listings.map((listing) => listing.shopId)).size,
+    minimumShops: MIN_SHOPS,
+    shopCount: shops(listings),
     match,
-    confidence: listings.length >= GOOD_COMPARABLE ? ("good" as const) : listings.length >= MIN_COMPARABLE ? ("limited" as const) : ("none" as const),
-    stats: priceStats(listings.map((listing) => listing.priceEtb)),
+    confidence: !enough(listings) ? ("none" as const) : listings.length >= GOOD_COMPARABLE ? ("good" as const) : ("limited" as const),
+    stats: enough(listings) ? priceStats(listings.map((listing) => listing.priceEtb)) : null,
     oldest: dates.length ? new Date(Math.min(...dates)).toISOString() : null,
     newest: dates.length ? new Date(Math.max(...dates)).toISOString() : null,
     includesSample: listings.some((listing) => listing.isSample),
@@ -81,17 +100,19 @@ export async function comparableListings(product: {
 /** Models listed often enough to show a price range, most listed first. */
 export async function priceRanges() {
   const rows = await prisma.product.findMany({
-    where: { archivedAt: null, OR: [{ available: true }, { available: null }], brand: { not: null }, model: { not: null } },
+    where: { ...current(), brand: { not: null }, model: { not: null } },
     select: { id: true, name: true, category: true, brand: true, model: true, specs: true, priceEtb: true, isSample: true, shopId: true },
     orderBy: { priceEtb: "asc" },
   });
   const groups = new Map<string, typeof rows>();
   for (const row of rows) {
-    const key = JSON.stringify([row.category, row.brand, row.model, spec(row.specs, "ramGb"), spec(row.specs, "storageGb")]);
+    const key = JSON.stringify([row.isSample, row.category.toLowerCase(), row.brand!.toLowerCase(), row.model!.toLowerCase(), spec(row.specs, "ramGb"), spec(row.specs, "storageGb")]);
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()]
-    .flatMap((group) => {
+    .flatMap((rows) => {
+      const group = withoutTypos(rows);
+      if (shops(group) < MIN_SHOPS) return [];
       const stats = priceStats(group.map((row) => row.priceEtb));
       return stats
         ? [
@@ -99,13 +120,13 @@ export async function priceRanges() {
               productId: group[0].id,
               name: group[0].name,
               count: group.length,
-              shopCount: new Set(group.map((row) => row.shopId)).size,
-              isSample: group.some((row) => row.isSample),
+              shopCount: shops(group),
+              isSample: group[0].isSample,
               ...stats,
             },
           ]
         : [];
     })
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => Number(a.isSample) - Number(b.isSample) || b.count - a.count)
     .slice(0, 5);
 }

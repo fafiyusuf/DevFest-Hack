@@ -2,7 +2,7 @@
 
 Shop smarter. Discover more.
 
-Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers manage those listings in a dashboard, where an AI agent answers customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot work in Amharic, Afaan Oromo and English. Built by Team Divas for DevFest Addis 2026, Challenges 01 (AI-Powered Telegram Mini Apps) and 04 (AI Products and Business Agents).
+Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers open a shop in the same Mini App, or use the web dashboard, and an AI agent answers their customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot work in Amharic, Afaan Oromo, Somali, Tigrinya and English. Built by Team Divas for DevFest Addis 2026, Challenge 01 (AI-Powered Telegram Mini Apps).
 
 All seeded shops and listings are **sample data** and are labelled that way in both apps. The laptop pictures are generated illustrations, not photos of the listed models.
 
@@ -10,10 +10,10 @@ All seeded shops and listings are **sample data** and are labelled that way in b
 
 | Folder | What it is |
 | --- | --- |
-| `apps/miniapp` | Shopper Mini App: assistant, listings, comparison, requests, messages |
+| `apps/miniapp` | Telegram Mini App: assistant, listings, comparison, requests, messages, and selling |
 | `apps/seller` | Seller dashboard: overview, products, enquiries, orders, AI agent, analytics, settings |
 | `apps/api` | Express REST API, Prisma schema, search and AI (`src/ai`), seller agent (`src/agent`), Telegram bot (`src/telegram`) |
-| `apps/shared` | Theme, types, formatting and the texts in three languages (`locales`) |
+| `apps/shared` | Theme, types, formatting and the texts in five languages (`locales`) |
 
 React, TypeScript, Vite and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini and Voyage AI for AI, and Cloudinary for product photos.
 
@@ -46,13 +46,13 @@ The seed replaces the three sample shops and everything in them, and leaves othe
 | `TELEGRAM_POLLING=true` | Running the bot without a public address |
 | `GEMINI_API_KEY` | All AI features. `AGENT_MODEL` and `FAST_MODEL` choose the models |
 | `GEMINI_API_KEYS`, `GROQ_API_KEY`, `GROQ_API_KEY_2` | Optional backups when the first key is over its limit or Gemini is down |
-| `VOYAGE_API_KEY` | Search by meaning. Without it, search uses keywords |
+| `VOYAGE_API_KEY`, `VOYAGE_API_KEYS` | Search by meaning. The keys take turns. Without any, search uses keywords |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Product photo upload |
 | `DEMO_SHOPPER=true` | Sending requests and messages from a normal browser. Ignored in production |
 
 Never commit `.env`.
 
-To add a real shop with its own seller account: `npm run create-seller -w api -- "Shop name" seller@example.com`
+To add a real shop, open the Mini App in Telegram and choose Sell. For a shop with an email and password instead: `npm run create-seller -w api -- "Shop name" seller@example.com`
 
 The free tiers of Gemini and Voyage allow only a few calls a minute. Turn on billing before showing the app to anyone.
 
@@ -64,6 +64,10 @@ If you add a Voyage key later, `npm run embed -w api` embeds the listings that a
 2. Deploy, or open a tunnel to port 3000 after `npm run build`, and set `APP_URL` to the https address.
 3. Run `npm run bot:setup -w api`. It sets the webhook, the menu button and the commands of that bot, and replaces the ones it had.
 4. In the dashboard, open AI Business Agent and choose Connect Telegram. The owner opens the link and presses Start.
+
+A shop opened from the Mini App is connected already.
+
+To import from a shop's public channel, the owner adds the bot to the channel as an administrator and enters the channel's name under Sell, Channel. The server checks with Telegram that both the person and the bot are administrators. New and edited posts then wait for review. Older posts are not imported, and Telegram does not report deleted ones.
 
 The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` to open the dashboard.
 
@@ -102,7 +106,8 @@ docker run -p 3000:3000 --env-file production.env gebeya
 - If all of them fail, shoppers see an "AI is unavailable" notice with plain catalogue results, and questions to a shop go to the seller.
 - The seller's agent sees one shop only. Discounts, unconfirmed stock and unknown facts go to the owner, and it stays silent while the seller has taken over.
 - The agent can only reach a customer through one checked tool, so its notes are never sent.
-- Price ranges need at least three comparable listings and describe listed prices, not market value.
+- Price ranges need at least three comparable listings from at least two shops, confirmed in the last 45 days. Sample and real listings are never mixed. They describe listed prices, not market value.
+- A channel post becomes a draft. A price that is not in the post is removed, and phone numbers are removed before the text is stored or sent to a model.
 - An order is a request to the shop. The app takes no payments.
 
 ## Checks

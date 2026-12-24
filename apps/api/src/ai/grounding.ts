@@ -3,15 +3,16 @@
 
 type Found = { value: number; percent: boolean; time: boolean; text: string };
 
-// Thousands, percentages and time spans are also written in Amharic ("30 ሺህ", "2 ቀን") and
-// Afaan Oromo, where the unit comes first ("kuma 30", "guyyaa 2").
+// Thousands, percentages and time spans are also written in Amharic ("30 ሺህ", "2 ቀን"), Tigrinya
+// ("30 ሽሕ", "2 መዓልቲ"), Somali ("30 kun", "2 maalmood") and Afaan Oromo, where the unit comes
+// first ("kuma 30", "guyyaa 2").
 const PATTERN = new RegExp(
   [
-    String.raw`(?<before>\bkuma\s+|\bdhibbeentaa\s+|\b(?:guyyaa|guyyoota|torban|torbee|ji['’]a|waggaa|sa['’]aatii?|daqiiqaa)\s+)?`,
+    String.raw`(?<before>\bkuma\s+|\b(?:dhibbeentaa|boqolkiiba)\s+|\b(?:guyyaa|guyyoota|torban|torbee|ji['’]a|waggaa|sa['’]aatii?|daqiiqaa)\s+)?`,
     String.raw`(?<![\d.])(?<digits>\d{1,3}(?:[,\u00a0]\d{3})+(?!\d)|\d+(?:\.\d+)?)`,
-    String.raw`(?<thousand>\s*k\b|\s*ሺህ?)?`,
-    String.raw`(?<percent>\s*%|\s*percent\b|\s*በመቶ|\s*ፐርሰንት)?`,
-    String.raw`(?<time>\s*-?\s*(?:(?:minute|hour|day|week|month|year)s?\b|የ?(?:ደቂቃ|ሰዓት|ሰአት|ቀን|ቀናት|ሳምንት|ወር|ወራት|ዓመት|አመት)))?`,
+    String.raw`(?<thousand>\s*k\b|\s*kun\b|\s*ሺ[ህሕ]?|\s*ሽ[ህሕ])?`,
+    String.raw`(?<percent>\s*%|\s*percent\b|\s*በመቶ|\s*ሚእታዊት?|\s*boqolkiiba\b|\s*ፐርሰንት)?`,
+    String.raw`(?<time>\s*-?\s*(?:(?:minute|hour|day|week|month|year)s?\b|(?:daqiiq|saac|maalin|maalm|toddobaad|usbuuc|bilood|sannad|sanad)\w*|(?:ደቒቕ|ደቓይቕ|ሰዓታት|መዓልቲ|መዓልታት|ሰሙን|ሰሙናት|ወርሒ|ኣዋርሕ|ዓመታት)|የ?(?:ደቂቃ|ሰዓት|ሰአት|ቀን|ቀናት|ሳምንት|ወር|ወራት|ዓመት|አመት)))?`,
   ].join(""),
   "giu",
 );
@@ -20,10 +21,14 @@ function numbers(text: string): Found[] {
   return [...text.matchAll(PATTERN)].map((match) => {
     const { before = "", digits, thousand, percent, time } = match.groups as Record<string, string | undefined> & { digits: string };
     const unit = before.trim().toLowerCase();
+    const plain = Number(digits.replace(/[,\u00a0]/g, ""));
+    const percentFirst = unit === "dhibbeentaa" || unit === "boqolkiiba";
+    // "kun" is thousand in Somali and "this" in Afaan Oromo, as in "38,000 kun".
+    const isThousand = thousand && !(plain >= 1000 && /kun/i.test(thousand));
     return {
-      value: Number(digits.replace(/[,\u00a0]/g, "")) * (thousand || unit === "kuma" ? 1000 : 1),
-      percent: Boolean(percent) || unit === "dhibbeentaa",
-      time: Boolean(time) || (unit !== "" && unit !== "kuma" && unit !== "dhibbeentaa"),
+      value: plain * (isThousand || unit === "kuma" ? 1000 : 1),
+      percent: Boolean(percent) || percentFirst,
+      time: Boolean(time) || (unit !== "" && unit !== "kuma" && !percentFirst),
       text: match[0].trim(),
     };
   });
@@ -41,6 +46,13 @@ export function unsupportedNumbers(text: string, source: string, derived: Iterab
     })
     .map((entry) => entry.text);
 }
+
+/**
+ * Letters that belong to none of our languages. Models sometimes slip an Arabic or Chinese letter
+ * into a Tigrinya word. Letters a shop itself used, for example in a product name, are fine.
+ */
+export const strangeLetters = (text: string, source: string) =>
+  [...new Set(text.match(/(?![\p{Script=Latin}\p{Script=Ethiopic}])\p{L}/gu))].filter((letter) => !source.includes(letter));
 
 /** The text numbers are checked against. Ids are dropped, since their digits are not facts. */
 export const groundingSource = (data: unknown) => JSON.stringify(data, (key, value) => (key === "id" ? undefined : value));

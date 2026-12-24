@@ -1,4 +1,4 @@
-import { SendHorizontal } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { etb } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
@@ -25,9 +25,9 @@ function Bubble({ message }: { message: Pick<Message, "role" | "text"> }) {
   if (message.role === "system") return <p className="rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">{message.text}</p>;
   const mine = message.role === "shopper";
   return (
-    <div className={`w-fit max-w-[85%] ${mine ? "ml-auto" : ""}`}>
+    <div className={`animate-rise w-fit max-w-[85%] ${mine ? "ml-auto" : ""}`}>
       {!mine && <p className={`mb-1 text-[13px] font-semibold ${message.role === "seller" ? "text-forest" : "text-muted"}`}>{t(SENDER[message.role])}</p>}
-      <p className={`rounded-card px-3.5 py-2.5 whitespace-pre-wrap ${mine ? "rounded-br-sm bg-forest text-surface" : "rounded-bl-sm border border-line bg-surface"}`}>
+      <p className={`rounded-card px-3.5 py-2.5 whitespace-pre-wrap ${mine ? "rounded-br-sm bg-forest text-surface" : "rounded-bl-sm bg-surface shadow-card"}`}>
         {message.text}
       </p>
     </div>
@@ -75,7 +75,7 @@ function Conversation({
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar title={shopName} />
-      <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
+      <div className="flex items-center gap-3 mx-4 rounded-card bg-surface p-2.5 shadow-card">
         <ProductImage product={product} className="size-11 shrink-0 rounded-control" />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-semibold">{product.name}</p>
@@ -100,7 +100,7 @@ function Conversation({
         {!thread && !sending && (
           <div className="flex flex-wrap gap-2">
             {SUGGESTIONS.map((item) => (
-              <button key={item} type="button" onClick={() => void submit(t(item))} className="min-h-10 rounded-full border border-line bg-surface px-3.5 text-sm font-medium">
+              <button key={item} type="button" onClick={() => void submit(t(item))} className="chip shrink text-left">
                 {t(item)}
               </button>
             ))}
@@ -109,18 +109,20 @@ function Conversation({
         <div ref={end} className="scroll-mb-24" />
       </main>
 
-      <form
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void submit(text);
-        }}
-        className="sticky bottom-0 flex gap-2 border-t border-line bg-ivory p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      >
-        <input aria-label={t("thread.input")} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} enterKeyHint="send" placeholder={t("thread.placeholder")} className="field" />
-        <button type="submit" disabled={!text.trim() || Boolean(sending)} aria-label={t("common.send")} className="btn-primary w-12 shrink-0 px-0">
-          <SendHorizontal size={18} />
-        </button>
-      </form>
+      <div className="sticky bottom-0 z-10 bg-linear-to-b from-transparent to-ivory to-35% px-3 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void submit(text);
+          }}
+          className="flex gap-2 rounded-full bg-surface p-1.5 pl-5 shadow-float"
+        >
+          <input aria-label={t("thread.input")} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} enterKeyHint="send" placeholder={t("thread.placeholder")} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
+          <button type="submit" disabled={!text.trim() || Boolean(sending)} aria-label={t("common.send")} className="grid size-12 shrink-0 place-items-center rounded-full bg-saffron text-ink transition duration-150 active:scale-90 disabled:bg-line disabled:text-muted">
+            <ArrowUp size={22} strokeWidth={2.4} />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
@@ -150,7 +152,7 @@ export function NewThread({ product }: { product: Product }) {
   const threads = useLoad(api.threads, "threads");
   const existing = threads.data?.find((thread) => thread.product.id === product.id);
   if (existing) return <ThreadView id={existing.id} />;
-  if (threads.loading) {
+  if (!threads.fresh) {
     return (
       <>
         <TopBar title={product.shop.name} />

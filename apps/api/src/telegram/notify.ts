@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { env } from "../env.js";
-import { asLanguage, guessLanguage, t } from "../i18n.js";
+import { asLanguage, guessLanguage, t, type Language } from "../i18n.js";
 import { telegram, type Button } from "./client.js";
 
 const etb = (amount: number) => `${amount.toLocaleString("en-US")} ETB`;
@@ -59,8 +59,17 @@ export const notifyOwnerOfOrder = (orderId: string) =>
     });
   });
 
-export const openApp = (language: "en" | "am" | "om"): Button[][] | undefined =>
-  env.appUrl.startsWith("https://") ? [[{ text: t(language, "bot.openApp"), web_app: { url: env.appUrl } }]] : undefined;
+/** `place` is where the app opens: "?sell" or "?product=<id>". */
+export const openApp = (language: Language, place = "", label = "bot.openApp"): Button[][] | undefined =>
+  env.appUrl.startsWith("https://") ? [[{ text: t(language, label), web_app: { url: `${env.appUrl}/${place}` } }]] : undefined;
+
+export const notifyOwnerOfImport = (candidateId: string) =>
+  quietly("Import notice", async () => {
+    const { shop, text } = await prisma.importCandidate.findUniqueOrThrow({ where: { id: candidateId }, include: { shop: true } });
+    if (!telegram.client || !shop.ownerTelegramId) return;
+    const language = asLanguage(shop.ownerLanguage);
+    await telegram.client.send(shop.ownerTelegramId, `${t(language, "bot.import")}\n\n${text.slice(0, 200)}`, { buttons: openApp(language, "?sell") });
+  });
 
 /** Tells the shopper about a reply. Telegram refuses if they never allowed messages, which is fine. */
 export const notifyShopper = (conversationId: string, text: string) =>

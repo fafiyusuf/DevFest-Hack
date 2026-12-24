@@ -86,7 +86,7 @@ beforeAll(async () => {
   server = createApp({ generateJson, chat }).listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 
-  await prisma.$executeRaw`TRUNCATE "Shop", "Seller", "SellerSession", "Product", "OrderRequest", "Conversation", "Message", "Knowledge", "TelegramUpdate", "TelegramUser", "SearchLog", "LinkToken", "ListingDraft" CASCADE`;
+  await prisma.$executeRaw`TRUNCATE "Shop", "Seller", "SellerSession", "Product", "OrderRequest", "Conversation", "Message", "Knowledge", "TelegramUpdate", "TelegramUser", "SearchLog", "LinkToken", "ListingDraft", "ShopMember", "ShopChannel", "ImportCandidate" CASCADE`;
   const passwordHash = await hashPassword("correct horse");
   const makeShop = (name: string, email: string, deliveryPolicy: string | null) =>
     prisma.shop.create({ data: { name, deliveryPolicy, sellers: { create: { email, passwordHash } } } });
@@ -129,9 +129,21 @@ describe("catalogue", () => {
     // The product itself is not evidence for its own price, so two others are not enough.
     expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 2, confidence: "none", stats: null });
     const extra = await Promise.all([49000, 49000, 50000].map((priceEtb) => prisma.product.create({ data: { shopId: shopB, name: "Latitude", brand: "dell", model: "Latitude", category: "Laptop", priceEtb, condition: "used", available: true, specs: { ramGb: 16 } } })));
-    // The repeated 49,000 offer from the same shop counts once.
-    expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 4, shopCount: 1, confidence: "limited", match: "same_condition", stats: { lowest: 47000, highest: 52000, median: 49500 } });
-    await prisma.product.deleteMany({ where: { id: { in: extra.map((row) => row.id) } } });
+    // Four offers, all from one shop, are one opinion. The repeated 49,000 counts once.
+    expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 4, shopCount: 1, confidence: "none", stats: null });
+    const shopC = await prisma.shop.create({ data: { name: "Shop C" } });
+    const listing = { shopId: shopC.id, name: "Latitude", brand: "Dell", model: "Latitude", category: "Laptop", condition: "used", available: true, specs: { ramGb: 16 } };
+    const old = new Date(Date.now() - 60 * 86_400_000);
+    await prisma.product.createMany({
+      data: [
+        { ...listing, priceEtb: 48000 },
+        { ...listing, priceEtb: 480 }, // a typing error
+        { ...listing, priceEtb: 20000, confirmedAt: old },
+        { ...listing, priceEtb: 21000, isSample: true },
+      ],
+    });
+    expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 5, shopCount: 2, confidence: "good", match: "same_condition", includesSample: false, stats: { lowest: 47000, highest: 52000, median: 49000 } });
+    await prisma.product.deleteMany({ where: { OR: [{ id: { in: extra.map((row) => row.id) } }, { shopId: shopC.id }] } });
     expect((await call(`/products/${soldOut}/insights`)).body.stats).toBeNull();
     expect((await call("/price-ranges")).body).toMatchObject([{ productId: laptop, count: 3, lowest: 45000, highest: 52000 }]);
   });
@@ -486,6 +498,99 @@ describe("Telegram", () => {
     await vi.waitFor(() => expect(sent.some((item) => item.chatId === "7" && item.text.includes("accepted"))).toBe(true));
     expect((await call("/orders", { as: hana })).body[0].status).toBe("confirmed");
     await prisma.shop.update({ where: { id: shopA }, data: { ownerTelegramId: null } });
+  });
+});
+
+describe("selling from Telegram", () => {
+  const headers = { "X-Telegram-Bot-Api-Secret-Token": "hook-secret" };
+  const sara = signedInitData(700, "Sara");
+  const shop = { name: "Sara Computers", location: "Bole", phone: null, openingHours: null, deliveryPolicy: null, paymentPolicy: null, returnPolicy: null, ownerLanguage: "am" };
+  const product = { name: "ThinkPad X13", category: "Laptop", brand: "Lenovo", model: "X13", priceEtb: 39000, condition: "used", available: null, description: null, specs: {} };
+  let updateId = 5000;
+  const post = (messageId: number, text: string, kind = "channel_post") =>
+    call("/telegram/webhook", { headers, body: { update_id: ++updateId, [kind]: { message_id: messageId, date: 1_798_000_000, chat: { id: -100500 }, text } } });
+  const read = { isProduct: true, name: "HP Omen 16", category: "Laptop", brand: "HP", model: "Omen 16", priceEtb: 95000, condition: "used", available: null, cpu: null, ramGb: null, storageGb: null, description: null };
+
+  it("opens one shop per signed Telegram account and publishes without a password", async () => {
+    expect((await call("/merchant/shops", { body: shop })).status).toBe(401);
+    expect((await call("/merchant/shops", { body: shop, as: `${sara}0` })).status).toBe(401);
+    expect((await call("/merchant/me", { as: sara })).body).toMatchObject({ shop: null });
+    expect((await call("/seller/products", { as: sara, body: product })).status).toBe(403);
+    const both = await Promise.all([call("/merchant/shops", { as: sara, body: shop }), call("/merchant/shops", { as: sara, body: shop })]);
+    expect(both.map((item) => item.status).sort()).toEqual([201, 409]);
+    expect((await call("/merchant/me", { as: sara })).body).toMatchObject({ role: "owner", shop: { name: "Sara Computers", isSample: false } });
+
+    const created = await call("/seller/products", { as: sara, body: { ...product, shopId: shopA } });
+    expect(created.status).toBe(201);
+    expect((await call(`/products/${created.body.id}`)).body.shop.name).toBe("Sara Computers");
+    // Someone else's product stays out of reach, whatever the request says.
+    expect((await call(`/seller/products/${laptop}`, { as: sara, method: "PATCH", body: { priceEtb: 1 } })).status).toBe(404);
+  });
+
+  it("brings a buyer's request to the seller and the answer back", async () => {
+    const [mine] = (await call("/seller/products", { as: sara })).body;
+    const order = await call("/orders", { as: hana, body: { productId: mine.id } });
+    await vi.waitFor(() => expect(sent.some((item) => item.chatId === "700")).toBe(true));
+    expect((await call("/seller/orders", { as: sara })).body).toHaveLength(1);
+    await call(`/seller/orders/${order.body.id}`, { as: sara, method: "PATCH", body: { status: "confirmed", sellerNote: "Come today" } });
+    expect((await call("/orders", { as: hana })).body[0]).toMatchObject({ status: "confirmed", sellerNote: "Come today" });
+  });
+
+  it("lets a shop opened in Telegram use the dashboard, but not with a password", async () => {
+    await call("/telegram/webhook", { headers, body: { update_id: ++updateId, message: { message_id: 1, from: { id: 700, first_name: "Sara" }, chat: { id: 700, type: "private" }, text: "/login" } } });
+    await vi.waitFor(() => expect(sent.at(-1)?.text).toContain("#login/"));
+    const cookie = (await call("/seller/login-link", { body: { token: sent.at(-1)!.text.split("#login/")[1] } })).headers.get("set-cookie")!.split(";")[0];
+    const { body } = await call("/seller/me", { cookie });
+    expect(body).toMatchObject({ email: null, shop: { name: "Sara Computers" } });
+    expect((await call("/seller/login", { body: { email: `telegram:${body.shop.id}`, password: "x" } })).status).toBe(401);
+  });
+
+  it("connects a public channel only for its administrator, with the bot inside", async () => {
+    let bot = "left";
+    let person = "member";
+    telegram.client!.call = (async (method: string, body: { user_id?: number }) =>
+      method === "getChat" ? { id: -100500, type: "channel", title: "Sara", username: "sara_shop" } : method === "getMe" ? { id: 1 } : { status: body.user_id === 1 ? bot : person }) as never;
+    const connect = () => call("/merchant/channel", { as: sara, body: { username: "https://t.me/sara_shop" } });
+    expect((await connect()).status).toBe(409);
+    bot = "administrator";
+    expect((await connect()).status).toBe(403);
+    person = "creator";
+    expect((await connect()).body).toMatchObject({ username: "sara_shop" });
+    expect((await call("/merchant/channel", { as: hana, body: { username: "sara_shop" } })).status).toBe(403);
+  });
+
+  it("queues each post once, keeps only stated prices, and publishes after review", async () => {
+    aiAnswers(read, { ...read, name: "Mystery", priceEtb: 12345 });
+    await post(1, "HP Omen 16, used, 95k birr. Call 0911 22 33 44");
+    await post(1, "HP Omen 16, used, 95k birr. Call 0911 22 33 44");
+    await post(2, "Nice laptop, ask for the price");
+    await vi.waitFor(async () => expect((await call("/merchant/imports", { as: sara })).body).toHaveLength(2));
+    const imports = (await call("/merchant/imports", { as: sara })).body;
+    const omen = imports.find((item: { sourceUrl: string }) => item.sourceUrl === "https://t.me/sara_shop/1");
+    expect(omen).toMatchObject({ status: "review", fields: { priceEtb: 95000 } });
+    expect(JSON.stringify([omen, generateJson.mock.calls])).not.toContain("0911");
+    // The model named a price the post does not contain.
+    expect(imports.find((item: { id: string }) => item.id !== omen.id).fields.priceEtb).toBeNull();
+    expect(await prisma.product.count({ where: { name: "HP Omen 16" } })).toBe(0);
+
+    const publish = () => call(`/merchant/imports/${omen.id}/publish`, { as: sara, body: { ...product, name: "HP Omen 16", brand: "HP", model: "Omen 16", priceEtb: 95000, usePhoto: false } });
+    expect((await Promise.all([publish(), publish()])).map((item) => item.status).sort()).toEqual([201, 409]);
+    expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ origin: "channel", sourceUrl: "https://t.me/sara_shop/1" }]);
+
+    // An edited post proposes a change to the same listing.
+    aiAnswers({ ...read, priceEtb: 90000 });
+    await post(1, "HP Omen 16, used, now 90k birr", "edited_channel_post");
+    await vi.waitFor(async () => expect((await call("/merchant/imports", { as: sara })).body.some((item: { status: string }) => item.status === "changed")).toBe(true));
+    expect((await prisma.product.findFirstOrThrow({ where: { name: "HP Omen 16" } })).priceEtb).toBe(95000);
+    await call(`/merchant/imports/${omen.id}/publish`, { as: sara, body: { ...product, name: "HP Omen 16", priceEtb: 90000, usePhoto: false } });
+    expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ priceEtb: 90000 }]);
+  });
+
+  it("ignores channels nobody connected", async () => {
+    await call("/telegram/webhook", { headers, body: { update_id: ++updateId, channel_post: { message_id: 9, date: 1, chat: { id: -999 }, text: "Phone 5000 birr" } } });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(generateJson).not.toHaveBeenCalled();
+    await prisma.shop.updateMany({ where: { name: "Sara Computers" }, data: { ownerTelegramId: null } });
   });
 });
 

@@ -16,5 +16,11 @@
   { "id": "mixed", "language": "mixed", "query": "ThinkPad T14 yeqoye, 16gb ram ያለው, below 48k", "expectAny": ["ThinkPad T14"], "maxPrice": 48000 },
   { "id": "over-budget", "language": "en", "query": "MacBook under 20,000 ETB", "expectRelaxed": true },
   { "id": "no-match-other", "language": "en", "query": "a red wedding dress", "expectNone": true },
-  { "id": "no-match-am", "language": "am", "query": "የልጆች ብስክሌት እፈልጋለሁ", "expectNone": true }
+  { "id": "no-match-am", "language": "am", "query": "የልጆች ብስክሌት እፈልጋለሁ", "expectNone": true },
+  { "id": "so-need", "language": "so", "query": "Waxaan rabaa laptop barnaamijyo lagu qoro oo ka jaban 50 kun oo birr", "expectAny": ["ThinkPad T14"], "maxPrice": 50000 },
+  { "id": "so-brand", "language": "so", "query": "Ma haysaa laptop Dell ah?", "expectAny": ["Latitude 5420"] },
+  { "id": "so-new", "language": "so", "query": "laptop cusub oo arday, ugu badnaan 45,000 birr", "expectAny": ["Aspire 5", "VivoBook 15"], "maxPrice": 45000 },
+  { "id": "ti-need", "language": "ti", "query": "ንፕሮግራሚንግ ዝኸውን ላፕቶፕ ትሕቲ 50 ሽሕ ብር እደሊ ኣለኹ", "expectAny": ["ThinkPad T14"], "maxPrice": 50000 },
+  { "id": "ti-brand", "language": "ti", "query": "ዴል ላፕቶፕ ኣሎ ዶ?", "expectAny": ["Latitude 5420"] },
+  { "id": "ti-new", "language": "ti", "query": "ሓድሽ ላፕቶፕ ንተማሃራይ፣ ካብ 45,000 ብር ዘይበልጽ", "expectAny": ["Aspire 5", "VivoBook 15"], "maxPrice": 45000 }
 ]

@@ -22,7 +22,7 @@ model Shop {
   agentEnabled    Boolean        @default(true)
   // The owner's Telegram chat, set when they open the bot's connect link.
   ownerTelegramId String?        @unique
-  ownerLanguage   String         @default("en") // en | am | om
+  ownerLanguage   String         @default("en") // en | am | om | so | ti
   isSample        Boolean        @default(false)
   createdAt       DateTime       @default(now())
   products        Product[]
@@ -31,6 +31,51 @@ model Shop {
   linkTokens      LinkToken[]
   drafts          ListingDraft[]
   conversations   Conversation[]
+  members         ShopMember[]
+  channel         ShopChannel?
+  imports         ImportCandidate[]
+}
+
+// Who may run a shop from Telegram. One account runs one shop.
+model ShopMember {
+  telegramUserId String   @id
+  shopId         String
+  shop           Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  role           String   @default("owner") // owner | staff
+  createdAt      DateTime @default(now())
+
+  @@index([shopId])
+}
+
+// The shop's own public channel. New posts wait for the seller's review.
+model ShopChannel {
+  shopId      String   @id
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  channelId   String   @unique
+  username    String
+  title       String
+  connectedAt DateTime @default(now())
+}
+
+// One channel post. The source key makes a repeated or edited post the same row.
+model ImportCandidate {
+  id          String   @id @default(cuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  channelId   String
+  messageId   Int
+  text        String // phone numbers removed
+  fields      Json
+  photoFileId String?
+  status      String   @default("review") // review | changed | published | dismissed
+  sourceUrl   String
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  observedAt  DateTime
+  createdAt   DateTime @default(now())
+
+  @@unique([channelId, messageId])
+  @@index([shopId, status])
 }
 
 model Seller {
@@ -67,7 +112,9 @@ model Product {
   imageUrl        String? // Cloudinary URL or illustrative sample image URL
   imagePublicId   String? // Cloudinary id, needed to delete a replaced image
   available       Boolean? // null means the seller has not confirmed stock
+  origin          String                       @default("manual") // manual | photo | channel
   sourceUrl       String?
+  confirmedAt     DateTime                     @default(now()) // when the seller last stood by the price and stock
   isSample        Boolean                      @default(false)
   createdAt       DateTime                     @default(now())
   updatedAt       DateTime                     @updatedAt
@@ -82,6 +129,7 @@ model Product {
   conversations   Conversation[]
   knowledge       Knowledge[]
   escalations     Escalation[]
+  imports         ImportCandidate[]
 
   @@index([shopId, archivedAt])
   @@index([category, priceEtb])

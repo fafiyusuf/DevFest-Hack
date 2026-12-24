@@ -18,5 +18,6 @@ export const publicProduct = {
   sourceUrl: true,
   isSample: true,
   updatedAt: true,
+  confirmedAt: true,
   shop: { select: { id: true, name: true, location: true, isSample: true } },
 } as const;

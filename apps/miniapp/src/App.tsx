@@ -1,4 +1,4 @@
-import { ReceiptText, Scale, Sparkles, Store, type LucideIcon } from "lucide-react";
+import { ReceiptText, Scale, Sparkles, Store, Tag, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isPreview, type Product } from "./api";
 import { MAX_COMPARED, SharedContext, type Shared, type View } from "./nav";
@@ -11,15 +11,29 @@ import Assistant from "./views/Assistant";
 import Compare from "./views/Compare";
 import Home from "./views/Home";
 import ProductDetail from "./views/ProductDetail";
+import Sell, { SellShop } from "./views/Sell";
+import SellProduct from "./views/SellProduct";
+import SellThread from "./views/SellThread";
+import { OpeningRibbon } from "./views/ShopOpening";
 import { NewThread, ThreadView } from "./views/ThreadView";
 
 const TABS: { view: View; label: TextKey; icon: LucideIcon }[] = [
   { view: { name: "home" }, label: "tab.shop", icon: Store },
   { view: { name: "assistant" }, label: "tab.assistant", icon: Sparkles },
   { view: { name: "activity" }, label: "tab.activity", icon: ReceiptText },
+  { view: { name: "sell" }, label: "tab.sell", icon: Tag },
 ];
 
 type HistoryState = { view: View; depth: number } | null;
+
+/** Buttons in the bot open the app on a product or on the seller side. */
+function linkedView(): View {
+  const query = new URLSearchParams(window.location.search);
+  const id = query.get("product");
+  return id ? { name: "product", id } : query.has("sell") ? { name: "sell" } : { name: "home" };
+}
+// Read once: "back" from a linked screen goes home, not to the link again.
+if (!window.history.state) window.history.replaceState({ view: linkedView(), depth: 0 }, "");
 const fromHistory = () => (window.history.state as HistoryState) ?? { view: { name: "home" } as View, depth: 0 };
 
 function Screen({ view }: { view: View }) {
@@ -38,6 +52,14 @@ function Screen({ view }: { view: View }) {
       return <ThreadView key={view.id} id={view.id} />;
     case "ask":
       return <NewThread key={view.product.id} product={view.product} />;
+    case "sell":
+      return <Sell tab={view.tab} />;
+    case "sellShop":
+      return <SellShop />;
+    case "sellProduct":
+      return <SellProduct product={view.product} post={view.post} />;
+    case "sellThread":
+      return <SellThread key={view.id} id={view.id} />;
   }
 }
 
@@ -142,21 +164,28 @@ export default function App() {
     };
   }, []);
 
-  const isTab = TABS.some((tab) => tab.view.name === view.name);
+  const tabIndex = TABS.findIndex((tab) => tab.view.name === view.name);
+  const isTab = tabIndex >= 0;
   return (
     <SharedContext value={shared}>
-      <div className={`mx-auto min-h-dvh max-w-lg bg-ivory ${isTab ? "pb-16" : ""}`}>
+      <div className={`mx-auto min-h-dvh max-w-lg bg-ivory ${isTab ? "pb-24" : ""}`}>
         {!online && <p role="status" className="bg-gold-tint px-4 py-2.5 text-sm text-gold">{t("common.offline")}</p>}
         <Screen key={language} view={view} />
       </div>
+      {view.name === "home" && <OpeningRibbon />}
       {isTab && (
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg bg-linear-to-t from-ivory from-40% to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:pointer-events-auto">
           {compared.length > 0 && view.name === "home" && (
-            <button type="button" onClick={() => go({ name: "compare" })} className="btn-primary mx-4 mb-3 flex w-[calc(100%-2rem)] shadow-lg">
+            <button type="button" onClick={() => go({ name: "compare" })} className="btn animate-rise mb-2.5 flex w-full bg-saffron text-ink shadow-float">
               <Scale size={18} /> {compared.length === 1 ? t("compare.oneMore") : t("compare.button", { n: compared.length })}
             </button>
           )}
-          <nav className="grid h-16 grid-cols-3 border-t border-line bg-surface">
+          <nav className="relative grid h-16 grid-cols-4 rounded-[22px] bg-surface p-1.5 shadow-float">
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/4)] rounded-2xl bg-forest-deep transition-transform duration-300 ease-out-soft"
+              style={{ transform: `translateX(${tabIndex * 100}%)` }}
+            />
             {TABS.map(({ view: target, label, icon: Icon }) => {
               const active = view.name === target.name;
               return (
@@ -165,9 +194,9 @@ export default function App() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => !active && go(target)}
-                  className={`flex flex-col items-center justify-center gap-0.5 text-[13px] font-medium ${active ? "text-forest" : "text-muted"}`}
+                  className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors duration-200 ${active ? "text-ivory" : "text-muted"}`}
                 >
-                  <Icon size={21} strokeWidth={active ? 2.4 : 1.8} /> {t(label)}
+                  <Icon size={20} strokeWidth={2} className={active ? "text-saffron" : ""} /> <span className="max-w-full truncate px-0.5">{t(label)}</span>
                 </button>
               );
             })}
