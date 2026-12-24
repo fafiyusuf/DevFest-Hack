@@ -1,6 +1,7 @@
 import { Alert, App, Button, Input, Modal, Segmented } from "antd";
 import { useState } from "react";
 import { etb, timeAgo } from "../../../shared/format";
+import { t, type TextKey } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { api, errorText, type Order } from "../api";
@@ -9,16 +10,16 @@ import { Empty, Loaded, OrderTag, PageHeader, StockTag, Thumb } from "../ui";
 
 type Decision = { order: Order; status: "confirmed" | "rejected" | "cancelled" };
 
-const DIALOG = {
-  confirmed: { title: "Confirm this request", button: "Confirm request", hint: "For example: ready for pickup on Friday after 10:00." },
-  rejected: { title: "Reject this request", button: "Reject request", hint: "For example: this one was sold this morning." },
-  cancelled: { title: "Cancel this confirmed request", button: "Cancel request", hint: "Tell the shopper why." },
+const DIALOG: Record<Decision["status"], { title: TextKey; button: TextKey; hint: TextKey }> = {
+  confirmed: { title: "s.ord.acceptTitle", button: "bot.accept", hint: "s.ord.acceptHint" },
+  rejected: { title: "s.ord.rejectTitle", button: "bot.reject", hint: "s.ord.rejectHint" },
+  cancelled: { title: "s.ord.cancelTitle", button: "activity.cancel", hint: "s.ord.cancelHint" },
 };
 
-const TABS: { value: string; label: string; statuses: OrderStatus[] }[] = [
-  { value: "open", label: "Waiting", statuses: ["pending", "under_review"] },
-  { value: "confirmed", label: "Confirmed", statuses: ["confirmed"] },
-  { value: "closed", label: "Closed", statuses: ["rejected", "cancelled"] },
+const TABS: { value: string; label: TextKey; statuses: OrderStatus[] }[] = [
+  { value: "open", label: "s.ord.waiting", statuses: ["pending", "under_review"] },
+  { value: "confirmed", label: "s.ord.accepted", statuses: ["confirmed"] },
+  { value: "closed", label: "s.ord.closed", statuses: ["rejected", "cancelled"] },
 ];
 
 export default function Orders() {
@@ -34,7 +35,7 @@ export default function Orders() {
     setBusy(true);
     try {
       await api.decide(order.id, status, sellerNote);
-      void message.success("The shopper can see the update");
+      void message.success(t("s.ord.updated"));
       setDecision(null);
       setNote("");
     } catch (cause) {
@@ -47,7 +48,7 @@ export default function Orders() {
 
   return (
     <>
-      <PageHeader title="Orders" text="These are requests, not payments. Confirm only what you can supply, then arrange payment with the customer." />
+      <PageHeader title={t("s.nav.orders")} text={t("s.ord.text")} />
       <Loaded from={orders}>
         {(rows) => {
           const visible = rows.filter((order) => TABS.find((item) => item.value === tab)?.statuses.includes(order.status));
@@ -56,9 +57,9 @@ export default function Orders() {
               <Segmented
                 value={tab}
                 onChange={setTab}
-                options={TABS.map((item) => ({ value: item.value, label: `${item.label} (${rows.filter((order) => item.statuses.includes(order.status)).length})` }))}
+                options={TABS.map((item) => ({ value: item.value, label: `${t(item.label)} (${rows.filter((order) => item.statuses.includes(order.status)).length})` }))}
               />
-              {!visible.length && <Empty title="Nothing here" text={tab === "open" ? "No request is waiting for you." : "No requests in this list yet."} />}
+              {!visible.length && <Empty title={t("s.ord.nothing")} text={t(tab === "open" ? "s.ord.nothingOpen" : "s.ord.nothingList")} />}
               <ul className="mt-4 space-y-3">
                 {visible.map((order) => (
                   <li key={order.id} className="panel p-4">
@@ -67,24 +68,24 @@ export default function Orders() {
                       <div className="min-w-48 flex-1">
                         <p className="font-semibold">{order.product.name}</p>
                         <p>
-                          {order.quantity} × {order.priceEtb === null ? "price not recorded" : etb(order.priceEtb)}
+                          {order.quantity} × {order.priceEtb === null ? t("activity.noPrice") : etb(order.priceEtb)}
                           {order.priceEtb !== null && order.quantity > 1 && <span className="font-semibold"> = {etb(order.priceEtb * order.quantity)}</span>}
                         </p>
                         <p className="text-sm text-muted">
-                          {order.shopperName ?? "Shopper"}, {timeAgo(order.createdAt).toLowerCase()}
+                          {order.shopperName ?? t("s.shopper")}, {timeAgo(order.createdAt).toLowerCase()}
                         </p>
                       </div>
                       <OrderTag status={order.status} />
                     </div>
                     {order.message && (
                       <p className="mt-3 border-t border-line pt-3">
-                        <span className="text-muted">Message: </span>
+                        <span className="text-muted">{t("s.ord.message")} </span>
                         {order.message}
                       </p>
                     )}
                     {order.sellerNote && (
                       <p className="mt-3 border-t border-line pt-3">
-                        <span className="text-muted">Your note: </span>
+                        <span className="text-muted">{t("s.ord.yourNote")} </span>
                         {order.sellerNote}
                       </p>
                     )}
@@ -93,23 +94,23 @@ export default function Orders() {
                         {tab === "open" ? (
                           <>
                             <Button type="primary" disabled={busy} onClick={() => setDecision({ order, status: "confirmed" })}>
-                              Confirm
+                              {t("bot.accept")}
                             </Button>
                             <Button danger disabled={busy} onClick={() => setDecision({ order, status: "rejected" })}>
-                              Reject
+                              {t("bot.reject")}
                             </Button>
                             {order.status === "pending" && (
                               <Button disabled={busy} onClick={() => decide(order, "under_review")}>
-                                Mark under review
+                                {t("s.ord.review")}
                               </Button>
                             )}
                             <span className="ml-auto flex items-center gap-2 text-sm text-muted">
-                              Current stock <StockTag available={order.product.available} />
+                              {t("s.ord.stock")} <StockTag available={order.product.available} />
                             </span>
                           </>
                         ) : (
                           <Button danger disabled={busy} onClick={() => setDecision({ order, status: "cancelled" })}>
-                            Cancel request
+                            {t("activity.cancel")}
                           </Button>
                         )}
                       </div>
@@ -123,9 +124,9 @@ export default function Orders() {
       </Loaded>
       <Modal
         open={decision !== null}
-        title={decision && DIALOG[decision.status].title}
-        okText={decision && DIALOG[decision.status].button}
-        cancelText="Go back"
+        title={decision && t(DIALOG[decision.status].title)}
+        okText={decision && t(DIALOG[decision.status].button)}
+        cancelText={t("s.goBack")}
         okButtonProps={{ danger: decision?.status !== "confirmed", loading: busy }}
         onOk={() => decision && decide(decision.order, decision.status, note.trim() || null)}
         onCancel={() => {
@@ -136,15 +137,15 @@ export default function Orders() {
         {decision && (
           <>
             <p className="mb-3">
-              {decision.order.quantity} × {decision.order.product.name} for {decision.order.shopperName ?? "the shopper"}
+              {decision.order.quantity} × {decision.order.product.name}, {decision.order.shopperName ?? t("s.shopper")}
             </p>
             {decision.status === "confirmed" && decision.order.product.available !== true && (
-              <Alert type="warning" showIcon title="You have not marked this product as available." style={{ marginBottom: 12 }} />
+              <Alert type="warning" showIcon title={t("s.ord.notAvailable")} style={{ marginBottom: 12 }} />
             )}
             <label htmlFor="seller-note" className="mb-1.5 block font-medium">
-              Note to the shopper <span className="font-normal text-muted">(optional)</span>
+              {t("s.ord.note")}
             </label>
-            <Input.TextArea id="seller-note" rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder={DIALOG[decision.status].hint} />
+            <Input.TextArea id="seller-note" rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t(DIALOG[decision.status].hint)} />
           </>
         )}
       </Modal>

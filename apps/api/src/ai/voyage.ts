@@ -20,12 +20,12 @@ export class Voyage implements SearchModels {
     private readonly baseUrl: string,
   ) {}
 
-  private async post<T>(path: string, body: unknown): Promise<T> {
+  private async post<T>(path: string, body: unknown, timeoutMs = 6000): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) throw new VoyageError(response.status, (await response.text()).slice(0, 160));
     return (await response.json()) as T;
@@ -47,7 +47,8 @@ export class Voyage implements SearchModels {
         input: missing,
         input_type: inputType,
         output_dimension: DIMENSIONS,
-      });
+        // A shopper is waiting for a query. A save can take a little longer.
+      }, inputType === "query" ? 6000 : 20_000);
       for (const item of data) known.set(key(missing[item.index]), item.embedding);
       if (inputType === "query") for (const [name, vector] of known) this.remember(this.vectors, name, vector);
     }

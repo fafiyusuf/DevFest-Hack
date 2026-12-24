@@ -7,7 +7,7 @@ import { LANGUAGE_NAMES, type Language } from "../ai/shopper.js";
 import { prisma, publicProduct } from "../db.js";
 import { asLanguage, guessLanguage, t } from "../i18n.js";
 import { AGENT_PROMPT } from "./prompt.js";
-import { ALL_TOOLS, forAgent, runTool, toolDeclarations, type PendingOrder, type ToolContext } from "./tools.js";
+import { ALL_TOOLS, forAgent, REPLY_CAN_FOLLOW, replyArgs, runTool, SEND_REPLY, toolDeclarations, type PendingOrder, type ToolContext } from "./tools.js";
 
 export const MAX_STEPS = 6;
 
@@ -136,28 +136,37 @@ export async function runAgent(provider: AiProvider | null, request: AgentReques
     tokens += turn.tokens;
     contents.push(turn.content);
 
-    if (turn.calls.length) {
-      const parts = [];
-      for (const call of turn.calls) {
-        const at = Date.now();
-        const result = await runTool(call.name, call.args, context);
-        evidence.push(result);
-        steps.push({ type: "tool", tool: call.name, args: call.args, result, ms: Date.now() - at });
-        parts.push({ functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response: result } });
-      }
+    const answer = (call: { id?: string; name: string }, response: Record<string, unknown>) => ({
+      functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response },
+    });
+    const replyCall = turn.calls.find((call) => call.name === SEND_REPLY);
+    const otherCalls = turn.calls.filter((call) => call.name !== SEND_REPLY);
+    const parts = [];
+    for (const call of otherCalls) {
+      const at = Date.now();
+      const result = await runTool(call.name, call.args, context);
+      evidence.push(result);
+      steps.push({ type: "tool", tool: call.name, args: call.args, result, ms: Date.now() - at });
+      parts.push(answer(call, result));
+    }
+    const readsFirst = otherCalls.some((call) => !REPLY_CAN_FOLLOW.includes(call.name));
+    if (otherCalls.length && (!replyCall || readsFirst)) {
+      if (replyCall) parts.push(answer(replyCall, { sent: false, problem: "Read the other results first, then reply." }));
       contents.push({ role: "user", parts });
       continue;
     }
 
-    const problem = turn.text ? await findProblem(provider, turn.text, { request, context, evidence, own, steps }) : "The reply was empty.";
+    const text = (replyCall ? (replyArgs.safeParse(replyCall.args).data?.text ?? "") : turn.text).trim();
+    const problem = text ? await findProblem(provider, text, { request, context, evidence, own, steps }) : "The reply was empty.";
     if (!problem) {
       return context.escalation
-        ? finish("asked_owner", turn.text, `Asked the owner: ${context.escalation.reason}`)
-        : finish("replied", turn.text, ownerAnswer ? "Passed on the owner's answer." : "Answered from shop data.");
+        ? finish("asked_owner", text, `Asked the owner: ${context.escalation.reason}`)
+        : finish("replied", text, ownerAnswer ? "Passed on the owner's answer." : "Answered from shop data.");
     }
-    steps.push({ type: "blocked", reason: problem, text: turn.text });
+    steps.push({ type: "blocked", reason: problem, text });
     if (++blocked === 2) return giveUp("Two replies failed the safety checks.");
-    contents.push({ role: "user", parts: [{ text: `[Automatic check, not the customer] Your reply was not sent. ${problem} Fix this and reply again.` }] });
+    const again = `Not sent. ${problem} Fix this and reply again.`;
+    contents.push({ role: "user", parts: replyCall ? [...parts, answer(replyCall, { sent: false, problem: again })] : [{ text: `[Automatic check, not the customer] ${again}` }] });
   }
   return giveUp(`No answer after ${MAX_STEPS} steps.`);
 }

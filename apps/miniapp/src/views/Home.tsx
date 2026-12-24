@@ -1,6 +1,7 @@
 import { ArrowRight, Search, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { etb, plural } from "../../../shared/format";
+import { conditionLabel, etb } from "../../../shared/format";
+import { chooseLanguage, languageName, LANGUAGES, t, useLanguage, type TextKey } from "../../../shared/i18n";
 import { api, isPreview, type Product } from "../api";
 import ProductCard from "../components/ProductCard";
 import { Empty, ErrorNote, Loading, SampleTag } from "../components/ui";
@@ -8,13 +9,13 @@ import { useShared } from "../nav";
 import { displayName } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
 
-const EXAMPLES = ["A laptop for programming under 50,000 ETB", "Something light for a student", "16 GB RAM, but as cheap as possible"];
+const EXAMPLES: TextKey[] = ["home.example1", "home.example2", "home.example3"];
 
-const FILTERS: { label: string; test: (product: Product) => boolean }[] = [
-  { label: "In stock", test: (product) => product.available === true },
-  { label: "Under 40,000 ETB", test: (product) => product.priceEtb < 40000 },
-  { label: "16 GB RAM or more", test: (product) => Number(product.specs.ramGb) >= 16 },
-  { label: "New", test: (product) => product.condition === "new" },
+const FILTERS: { label: TextKey; test: (product: Product) => boolean }[] = [
+  { label: "filter.inStock", test: (product) => product.available === true },
+  { label: "filter.under", test: (product) => product.priceEtb < 40000 },
+  { label: "filter.ram", test: (product) => Number(product.specs.ramGb) >= 16 },
+  { label: "filter.new", test: (product) => product.condition === "new" },
 ];
 
 const chip = (active: boolean) =>
@@ -26,7 +27,8 @@ export default function Home() {
   const { go, sendToAssistant } = useShared();
   const [need, setNeed] = useState("");
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<string[]>([]);
+  const [filters, setFilters] = useState<TextKey[]>([]);
+  const language = useLanguage();
   const [shopId, setShopId] = useState("");
   const [category, setCategory] = useState("");
   const products = useLoad(api.products, "products");
@@ -38,7 +40,7 @@ export default function Home() {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const tests = FILTERS.filter((filter) => filters.includes(filter.label));
     return (products.data ?? []).filter((product) => {
-      const text = [product.name, product.category, product.brand, product.shop.name].join(" ").toLowerCase();
+      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name].join(" ").toLowerCase();
       return (
         words.every((word) => text.includes(word)) &&
         tests.every((filter) => filter.test(product)) &&
@@ -58,7 +60,7 @@ export default function Home() {
     event.preventDefault();
     ask(need);
   };
-  const toggle = (label: string) => setFilters((current) => (current.includes(label) ? current.filter((item) => item !== label) : [...current, label]));
+  const toggle = (label: TextKey) => setFilters((current) => (current.includes(label) ? current.filter((item) => item !== label) : [...current, label]));
   const range = ranges.data?.[0];
   const shop = shops.data?.find((item) => item.id === shopId);
 
@@ -66,16 +68,25 @@ export default function Home() {
     <>
       <header className="bg-forest-deep text-ivory">
         <div className="px-4 pt-5 pb-6">
-          <p className="flex items-baseline gap-2 text-[17px] font-bold">
-            Gebeya AI <span className="text-sm font-medium opacity-80" lang="am">ገበያ</span>
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-baseline gap-2 text-[17px] font-bold whitespace-nowrap">
+              Gebeya AI <span className="text-sm font-medium opacity-80 max-[430px]:hidden" lang="am">ገበያ</span>
+            </p>
+            <div role="group" aria-label={t("home.language")} className="flex rounded-full bg-forest p-0.5 text-[13px] font-medium">
+              {LANGUAGES.map((item) => (
+                <button key={item} type="button" lang={item} aria-pressed={language === item} onClick={() => chooseLanguage(item)} className={`min-h-9 rounded-full px-2 whitespace-nowrap ${language === item ? "bg-ivory text-forest-deep" : ""}`}>
+                  {languageName(item)}
+                </button>
+              ))}
+            </div>
+          </div>
           <h1 className="mt-5 text-[26px] leading-tight font-semibold text-balance">
-            {displayName ? `${displayName}, what are you looking for?` : "What are you looking for?"}
+            {displayName ? t("home.titleName", { name: displayName }) : t("home.title")}
           </h1>
-          <p className="mt-1.5 text-[15px] opacity-85">Say it in your own words. We compare listings from every shop.</p>
+          <p className="mt-1.5 text-[15px] opacity-85">{t("home.subtitle")}</p>
           <form onSubmit={submit} className="mt-4 flex gap-2 rounded-card bg-surface p-1.5">
             <label htmlFor="need" className="sr-only">
-              Describe what you need
+              {t("home.describe")}
             </label>
             <input
               id="need"
@@ -83,11 +94,11 @@ export default function Home() {
               onChange={(event) => setNeed(event.target.value)}
               maxLength={1000}
               enterKeyHint="send"
-              placeholder="Tell us what you're looking for…"
+              placeholder={t("home.placeholder")}
               className="min-w-0 flex-1 bg-transparent px-2.5 text-base text-ink outline-none placeholder:text-muted"
             />
-            <button type="submit" disabled={!need.trim()} aria-label="Ask the assistant" className="btn-primary px-3.5">
-              <Sparkles size={18} /> Ask
+            <button type="submit" disabled={!need.trim()} className="btn-primary px-3.5">
+              <Sparkles size={18} /> {t("home.ask")}
             </button>
           </form>
         </div>
@@ -95,14 +106,14 @@ export default function Home() {
       </header>
 
       <main className="px-4 pt-4">
-        {isPreview && <p className="mb-4 rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">Offline sample preview. AI, messages and requests are off.</p>}
+        {isPreview && <p className="mb-4 rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">{t("home.preview")}</p>}
 
         {!isPreview && (
-          <ul className="space-y-1" aria-label="Example questions">
+          <ul className="space-y-1" aria-label={t("home.examples")}>
             {EXAMPLES.map((example) => (
               <li key={example}>
-                <button type="button" onClick={() => ask(example)} className="flex min-h-10 w-full items-center gap-2 text-left text-[15px] text-forest">
-                  <ArrowRight size={16} className="shrink-0" /> {example}
+                <button type="button" onClick={() => ask(t(example))} className="flex min-h-10 w-full items-center gap-2 text-left text-[15px] text-forest">
+                  <ArrowRight size={16} className="shrink-0" /> {t(example)}
                 </button>
               </li>
             ))}
@@ -116,11 +127,10 @@ export default function Home() {
             className="mt-4 block w-full border-y border-line py-3.5 text-left"
           >
             <span className="flex items-center justify-between gap-2 text-sm text-muted">
-              Same model, different prices {range.isSample && <SampleTag />}
+              {t("home.samePrices")} {range.isSample && <SampleTag />}
             </span>
             <span className="mt-1 block leading-snug">
-              <span className="font-semibold">{range.name}</span> is listed {range.count} times in {plural(range.shopCount, "shop")}, from{" "}
-              <span className="font-semibold text-forest">{etb(range.lowest)}</span> to {etb(range.highest)}.
+              {t("home.range", { name: range.name, count: range.count, shops: range.shopCount, low: etb(range.lowest), high: etb(range.highest) })}
             </span>
           </button>
         )}
@@ -128,18 +138,18 @@ export default function Home() {
         <section className="mt-6" aria-labelledby="listings">
           <div className="flex items-baseline justify-between">
             <h2 id="listings" className="text-lg font-semibold">
-              Listings
+              {t("home.listings")}
             </h2>
-            {products.data && <span className="text-sm text-muted">{visible.length} of {products.data.length}</span>}
+            {products.data && <span className="text-sm text-muted">{t("home.count", { shown: visible.length, total: products.data.length })}</span>}
           </div>
           <div className="relative mt-2">
             <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
             <input
               type="search"
-              aria-label="Search listings by name, brand or shop"
+              aria-label={t("home.search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by name, brand or shop"
+              placeholder={t("home.search")}
               className="field pl-10"
             />
           </div>
@@ -152,7 +162,7 @@ export default function Home() {
               ))}
             {FILTERS.map(({ label }) => (
               <button key={label} type="button" aria-pressed={filters.includes(label)} onClick={() => toggle(label)} className={chip(filters.includes(label))}>
-                {label}
+                {t(label)}
               </button>
             ))}
             {shops.data?.map((item) => (
@@ -167,7 +177,7 @@ export default function Home() {
             </p>
           )}
 
-          {products.loading && <Loading label="Loading listings" />}
+          {products.loading && <Loading label={t("home.loading")} />}
           {products.error && (
             <div className="mt-4">
               <ErrorNote message={products.error} onRetry={products.reload} />
@@ -175,8 +185,8 @@ export default function Home() {
           )}
           {products.data && visible.length === 0 && (
             <Empty
-              title={products.data.length ? "No listing matches" : "No listings yet"}
-              text={products.data.length ? "Try fewer filters, or describe what you need to the assistant." : "Shops have not added products yet."}
+              title={products.data.length ? t("home.noMatch") : t("home.none")}
+              text={products.data.length ? t("home.noMatchText") : t("home.noneText")}
             />
           )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -185,7 +195,7 @@ export default function Home() {
             ))}
           </div>
         </section>
-        <footer className="py-8 text-center text-[13px] text-muted">Shop smarter. Discover more. Built by Divas.</footer>
+        <footer className="py-8 text-center text-[13px] text-muted">{t("home.footer")}</footer>
       </main>
     </>
   );

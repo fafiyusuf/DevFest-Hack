@@ -54,6 +54,12 @@ const schemas = {
 };
 export type ToolName = keyof typeof schemas;
 
+/** How the agent ends its turn. Handled by the loop, which checks the text before anything is sent. */
+export const SEND_REPLY = "send_reply";
+export const replyArgs = z.object({
+  text: z.string().min(1).max(1500).describe("Exactly the message the customer will read, once, in their language. No notes, no quotation marks around it, no alternatives"),
+});
+
 const descriptions: Record<ToolName, string> = {
   search_catalog: "Searches this shop's listings. Use it when the customer describes a need or asks what else there is.",
   get_product: "Reads one listing with its current price and stock status.",
@@ -66,7 +72,12 @@ const descriptions: Record<ToolName, string> = {
 };
 
 export const toolDeclarations = (names: ToolName[]): FunctionDeclaration[] =>
-  names.map((name) => ({ name, description: descriptions[name], parametersJsonSchema: z.toJSONSchema(schemas[name]) }));
+  [
+    ...names.map((name) => ({ name, description: descriptions[name], parametersJsonSchema: z.toJSONSchema(schemas[name]) })),
+    { name: SEND_REPLY, description: "Sends your message to the customer and ends your turn. Call it last, on its own or together with ask_owner.", parametersJsonSchema: z.toJSONSchema(replyArgs) },
+  ];
+/** A reply may come in the same step as these, because it does not depend on what they return. */
+export const REPLY_CAN_FOLLOW: string[] = ["ask_owner", "update_conversation_summary"];
 export const ALL_TOOLS = Object.keys(schemas) as ToolName[];
 
 const NOT_FOUND = { error: "No such product in this shop. Use an id from a tool result." };

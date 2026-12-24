@@ -1,16 +1,17 @@
 import { Alert, App, Button, Drawer, Form, Input, InputNumber, Popconfirm, Select, Table, Upload, type TableProps } from "antd";
-import { ImageUp, Minus, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ImageUp, Minus, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
-import { capitalize, etb, isIllustrative, plural, shortSpecs } from "../../../shared/format";
+import { conditionLabel, etb, isIllustrative, shortSpecs } from "../../../shared/format";
+import { t } from "../../../shared/i18n";
 import { useLoad } from "../../../shared/useLoad";
 import { api, errorText, type Product, type ProductInput } from "../api";
 import { SessionContext } from "../nav";
 import { Empty, Loaded, PageHeader, SampleTag, StockTag, Thumb } from "../ui";
 
-const STOCK = [
-  { value: "yes", label: "Available" },
-  { value: "unknown", label: "Not confirmed" },
-  { value: "no", label: "Unavailable" },
+const stockOptions = () => [
+  { value: "yes", label: t("stock.yes") },
+  { value: "unknown", label: t("s.stock.unknown") },
+  { value: "no", label: t("stock.no") },
 ];
 const toStock = (available: boolean | null) => (available === null ? "unknown" : available ? "yes" : "no");
 const fromStock = (value: string) => (value === "unknown" ? null : value === "yes");
@@ -73,11 +74,11 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
       onSaved();
       if (file) {
         await api.uploadImage(saved.id, file).catch((cause: unknown) => {
-          throw new Error(`The product is saved, but the photo is not. ${errorText(cause)}`);
+          throw new Error(t("s.prod.photoNotSaved", { error: errorText(cause) }));
         });
         onSaved();
       }
-      void message.success("Product saved");
+      void message.success(t("s.prod.saved"));
       onClose();
     } catch (cause) {
       setError(errorText(cause));
@@ -86,43 +87,43 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
     }
   }
 
-  const initial: Partial<FormValues> = product ? toForm(product) : { category: "Laptop", condition: "used", stock: "yes" };
+  const initial: Partial<FormValues> = product ? toForm(product) : { category: "Laptop", condition: "used", stock: "unknown" };
   return (
-    <Drawer open onClose={onClose} title={product ? "Edit product" : "Add product"} size={520}>
+    <Drawer open onClose={onClose} title={t(product ? "s.prod.edit" : "s.prod.add")} size={520}>
       <Form layout="vertical" initialValues={initial} onFinish={save} scrollToFirstError>
-        <Form.Item label="Name" name="name" rules={[{ required: true, min: 2, message: "Enter the product name" }]}>
+        <Form.Item label={t("field.name")} name="name" rules={[{ required: true, min: 2, message: t("s.prod.enterName") }]}>
           <Input maxLength={120} />
         </Form.Item>
         <div className="grid grid-cols-2 gap-x-4">
-          <Form.Item label="Price in ETB" name="priceEtb" rules={[{ required: true, message: "Enter the price" }]}>
+          <Form.Item label={t("s.prod.price")} name="priceEtb" rules={[{ required: true, message: t("s.prod.enterPrice") }]}>
             <InputNumber min={1} max={1_000_000_000} precision={0} style={{ width: "100%" }} />
           </Form.Item>
-          <Form.Item label="Stock" name="stock">
-            <Select options={STOCK} />
+          <Form.Item label={t("s.prod.stock")} name="stock">
+            <Select options={stockOptions()} />
           </Form.Item>
-          <Form.Item label="Category" name="category" rules={[{ required: true, min: 2, message: "Enter a category" }]}>
+          <Form.Item label={t("s.prod.category")} name="category" rules={[{ required: true, min: 2, message: t("s.prod.enterCategory") }]}>
             <Input maxLength={60} />
           </Form.Item>
-          <Form.Item label="Condition" name="condition">
-            <Select options={["new", "used", "refurbished"].map((value) => ({ value, label: capitalize(value) }))} />
+          <Form.Item label={t("field.condition")} name="condition">
+            <Select options={["new", "used", "refurbished"].map((value) => ({ value, label: conditionLabel(value) }))} />
           </Form.Item>
-          <Form.Item label="Brand" name="brand">
+          <Form.Item label={t("field.brand")} name="brand">
             <Input maxLength={60} />
           </Form.Item>
-          <Form.Item label="Model" name="model">
+          <Form.Item label={t("field.model")} name="model">
             <Input maxLength={80} />
           </Form.Item>
         </div>
 
-        <h3 className="mt-2 mb-3 border-t border-line pt-4 text-base font-semibold">Specifications</h3>
-        <Form.Item label="Processor" name="cpu">
+        <h3 className="mt-2 mb-3 border-t border-line pt-4 text-base font-semibold">{t("product.specs")}</h3>
+        <Form.Item label={t("field.cpu")} name="cpu">
           <Input maxLength={120} />
         </Form.Item>
         <div className="grid grid-cols-2 gap-x-4">
-          <Form.Item label="Memory (GB)" name="ramGb">
+          <Form.Item label={`${t("field.ram")}, GB`} name="ramGb">
             <InputNumber min={1} max={4096} style={{ width: "100%" }} />
           </Form.Item>
-          <Form.Item label="Storage (GB)" name="storageGb">
+          <Form.Item label={`${t("field.storage")}, GB`} name="storageGb">
             <InputNumber min={1} max={1_000_000} style={{ width: "100%" }} />
           </Form.Item>
         </div>
@@ -132,30 +133,30 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
               {fields.map((field) => (
                 <div key={field.key} className="flex gap-2">
                   <Form.Item name={[field.name, "name"]} style={{ flex: 1, marginBottom: 12 }}>
-                    <Input aria-label="Specification name" placeholder="Screen size" maxLength={40} />
+                    <Input aria-label={t("s.prod.specName")} placeholder={t("s.prod.specNameHint")} maxLength={40} />
                   </Form.Item>
                   <Form.Item name={[field.name, "value"]} style={{ flex: 1, marginBottom: 12 }}>
-                    <Input aria-label="Specification value" placeholder="14 inch" maxLength={120} />
+                    <Input aria-label={t("s.prod.specValue")} placeholder={t("s.prod.specValueHint")} maxLength={120} />
                   </Form.Item>
-                  <Button aria-label="Remove specification" icon={<Minus size={16} />} onClick={() => remove(field.name)} />
+                  <Button aria-label={t("s.prod.removeSpec")} icon={<Minus size={16} />} onClick={() => remove(field.name)} />
                 </div>
               ))}
               {fields.length < 17 && (
                 <Button icon={<Plus size={16} />} onClick={() => add()} style={{ marginBottom: 20 }}>
-                  Add a specification
+                  {t("s.prod.addSpec")}
                 </Button>
               )}
             </>
           )}
         </Form.List>
 
-        <Form.Item label="Description" name="description" extra="Your AI agent can quote this to customers.">
+        <Form.Item label={t("s.prod.description")} name="description" extra={t("s.prod.descriptionHint")}>
           <Input.TextArea rows={4} maxLength={2000} />
         </Form.Item>
 
-        <h3 className="mb-3 border-t border-line pt-4 text-base font-semibold">Photo</h3>
+        <h3 className="mb-3 border-t border-line pt-4 text-base font-semibold">{t("s.prod.photo")}</h3>
         <div className="mb-5 flex items-center gap-4">
-          <Thumb product={{ name: product?.name ?? "New product", imageUrl: product?.imageUrl ?? null }} className="h-20 w-28" />
+          <Thumb product={{ name: product?.name ?? t("s.prod.product"), imageUrl: product?.imageUrl ?? null }} className="h-20 w-28" />
           <div>
             <Upload
               accept="image/jpeg,image/png,image/webp"
@@ -168,18 +169,18 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
               onRemove={() => setFile(null)}
             >
               <Button icon={<ImageUp size={16} />} disabled={!uploads}>
-                Choose a photo
+                {t("s.prod.choosePhoto")}
               </Button>
             </Upload>
             <p className="mt-1.5 text-sm text-muted">
-              {uploads ? "JPEG, PNG or WebP, up to 5 MB." : "Photo upload is off until Cloudinary is set up on the server."}
+              {t(uploads ? "s.prod.photoHint" : "s.prod.photoOff")}
             </p>
-            {isIllustrative(product?.imageUrl ?? null) && <p className="text-sm text-muted">The current image is illustrative.</p>}
+            {isIllustrative(product?.imageUrl ?? null) && <p className="text-sm text-muted">{t("common.illustrative")}</p>}
           </div>
         </div>
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         <Button type="primary" htmlType="submit" loading={saving} block>
-          Save product
+          {t("s.prod.save")}
         </Button>
       </Form>
     </Drawer>
@@ -209,7 +210,7 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
 
   const columns: TableProps<Product>["columns"] = [
     {
-      title: "Product",
+      title: t("s.prod.product"),
       key: "name",
       width: 320,
       sorter: (a, b) => a.name.localeCompare(b.name),
@@ -218,26 +219,31 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
           <Thumb product={product} />
           <div className="min-w-0">
             <p className="font-semibold">{product.name}</p>
-            <p className="text-sm text-muted">{shortSpecs(product.specs) || "No specifications"}</p>
+            <p className="text-sm text-muted">{shortSpecs(product.specs) || t("s.prod.noSpecs")}</p>
             {product.isSample && <SampleTag />}
+            {product.embeddingStatus && product.embeddingStatus !== "ready" && (
+              <Button size="small" icon={<RefreshCw size={14} />} onClick={() => change(() => api.reindex(product.id), t("s.prod.indexed"))}>
+                {t("s.prod.notIndexed")}. {t("common.retry")}
+              </Button>
+            )}
           </div>
         </div>
       ),
     },
-    { title: "Price", key: "price", align: "right", sorter: (a, b) => a.priceEtb - b.priceEtb, render: (_, product) => <span className="font-semibold whitespace-nowrap">{etb(product.priceEtb)}</span> },
-    { title: "Condition", key: "condition", render: (_, product) => capitalize(product.condition) },
+    { title: t("field.price"), key: "price", align: "right", sorter: (a, b) => a.priceEtb - b.priceEtb, render: (_, product) => <span className="font-semibold whitespace-nowrap">{etb(product.priceEtb)}</span> },
+    { title: t("field.condition"), key: "condition", render: (_, product) => conditionLabel(product.condition) },
     {
-      title: "Stock",
+      title: t("s.prod.stock"),
       key: "stock",
       render: (_, product) =>
         readOnly ? (
           <StockTag available={product.available} />
         ) : (
           <Select
-            aria-label={`Stock of ${product.name}`}
+            aria-label={t("s.prod.stockOf", { name: product.name })}
             value={toStock(product.available)}
-            options={STOCK}
-            onChange={(value) => change(() => api.updateProduct(product.id, { available: fromStock(value) }), "Stock updated")}
+            options={stockOptions()}
+            onChange={(value) => change(() => api.updateProduct(product.id, { available: fromStock(value) }), t("s.prod.stockUpdated"))}
             style={{ width: 150 }}
           />
         ),
@@ -245,21 +251,21 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
     ...(readOnly
       ? []
       : [
-          { title: "Interest", key: "interest", render: (_: unknown, product: Product) => <span className="whitespace-nowrap text-muted">{plural(product.requests, "request")}, {plural(product.enquiries, "chat")}</span> },
+          { title: t("s.prod.interest"), key: "interest", render: (_: unknown, product: Product) => <span className="whitespace-nowrap text-muted">{t("s.prod.interestText", { requests: product.requests, chats: product.enquiries })}</span> },
           {
             key: "actions",
             align: "right" as const,
             render: (_: unknown, product: Product) => (
               <div className="flex justify-end gap-1">
-                <Button type="text" aria-label={`Edit ${product.name}`} icon={<Pencil size={17} />} onClick={() => setEditing(product)} />
+                <Button type="text" aria-label={t("s.prod.editName", { name: product.name })} icon={<Pencil size={17} />} onClick={() => setEditing(product)} />
                 <Popconfirm
-                  title="Delete this product?"
-                  description="Shoppers will no longer see it. Past requests are kept."
-                  okText="Delete"
+                  title={t("s.prod.deleteTitle")}
+                  description={t("s.prod.deleteText")}
+                  okText={t("s.prod.delete")} cancelText={t("bot.cancel")}
                   okButtonProps={{ danger: true }}
-                  onConfirm={() => change(() => api.deleteProduct(product.id), "Product deleted")}
+                  onConfirm={() => change(() => api.deleteProduct(product.id), t("s.prod.deleted"))}
                 >
-                  <Button type="text" danger aria-label={`Delete ${product.name}`} icon={<Trash2 size={17} />} />
+                  <Button type="text" danger aria-label={t("s.prod.deleteName", { name: product.name })} icon={<Trash2 size={17} />} />
                 </Popconfirm>
               </div>
             ),
@@ -269,10 +275,10 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
 
   return (
     <>
-      <PageHeader title="Products" text="Changes show in the shopper app straight away.">
+      <PageHeader title={t("s.nav.products")} text={t("s.prod.text")}>
         {!readOnly && (
           <Button type="primary" icon={<Plus size={17} />} onClick={() => setEditing("new")}>
-            Add product
+            {t("s.prod.add")}
           </Button>
         )}
       </PageHeader>
@@ -281,8 +287,8 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
           <>
             <Input
               allowClear
-              aria-label="Search your products"
-              placeholder="Search your products"
+              aria-label={t("s.prod.search")}
+              placeholder={t("s.prod.search")}
               prefix={<Search size={16} className="text-muted" />}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -296,7 +302,7 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
                 pagination={{ pageSize: 10, hideOnSinglePage: true }}
                 scroll={{ x: 960 }}
                 locale={{
-                  emptyText: rows.length ? "No product matches your search." : <Empty title="No products yet" text="Add your first product so shoppers can find it." />,
+                  emptyText: rows.length ? t("s.prod.noMatch") : <Empty title={t("s.prod.none")} text={t("s.prod.noneText")} />,
                 }}
               />
             </div>

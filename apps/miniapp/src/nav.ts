@@ -12,7 +12,7 @@ export type View =
 
 export type ChatEntry =
   | { role: "shopper"; text: string }
-  | { role: "assistant"; text: string; mode: "ai" | "fallback"; recommendations: Recommendation[]; followUps: string[] };
+  | { role: "assistant"; text: string; mode: "ai" | "fallback"; recommendations: Recommendation[]; followUps: string[]; closest: boolean };
 
 export type Shared = {
   go: (view: View) => void;

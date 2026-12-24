@@ -20,17 +20,26 @@ const understood = await Promise.all(
 
 const models = search.models;
 const queries = understood.flatMap(({ item, needs }) => (needs instanceof Error || needs.unlistedProduct ? [] : [item.query, needs.queryEnglish]));
-if (models && queries.length) await models.embed(queries, "query");
+const patiently = async <T>(action: () => Promise<T>): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await action();
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, pace));
+    }
+  }
+};
+if (models && queries.length) await patiently(() => models.embed(queries, "query"));
 
 // The real scores, printed to choose the relevance threshold.
 let scores: number[] = [];
-let calls = 0;
 if (models) {
   search.models = {
     embed: (texts, type) => models.embed(texts, type),
     rerank: async (query, documents) => {
-      if (pace) await new Promise((resolve) => setTimeout(resolve, calls++ ? pace : pace));
-      return (scores = await models.rerank(query, documents));
+      if (pace) await new Promise((resolve) => setTimeout(resolve, pace));
+      return (scores = await patiently(() => models.rerank(query, documents)));
     },
   };
 }

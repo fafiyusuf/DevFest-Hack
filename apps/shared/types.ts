@@ -13,6 +13,7 @@ export type Product = {
   imageUrl: string | null;
   available: boolean | null;
   isSample: boolean;
+  updatedAt?: string;
 };
 
 export type OrderStatus = "pending" | "under_review" | "confirmed" | "rejected" | "cancelled";

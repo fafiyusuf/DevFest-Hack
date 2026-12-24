@@ -21,8 +21,8 @@ const agentSteps = (...steps: AgentStep[]) =>
   steps.forEach((step) =>
     chat.mockResolvedValueOnce({
       content: { role: "model", parts: [{ text: "step", thoughtSignature: "signature" }] },
-      text: typeof step === "string" ? step : "",
-      calls: typeof step === "string" ? [] : step.map(([name, args]) => ({ name, args })),
+      text: "Loose text that must never be sent",
+      calls: typeof step === "string" ? [{ name: "send_reply", args: { text: step } }] : step.map(([name, args]) => ({ name, args })),
       tokens: 10,
     }),
   );

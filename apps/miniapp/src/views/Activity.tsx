@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { etb, timeAgo } from "../../../shared/format";
+import { t, type TextKey } from "../../../shared/i18n";
 import { api, type Order, type Thread } from "../api";
 import { Empty, ErrorNote, Loading, OrderBadge, ProductImage, TelegramOnly } from "../components/ui";
 import { useShared } from "../nav";
@@ -16,7 +17,7 @@ function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
     try {
       await api.cancelOrder(order.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not cancel");
+      setError(cause instanceof Error ? cause.message : t("error.generic"));
     }
     setConfirming(false);
     onChange();
@@ -37,28 +38,28 @@ function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
             {order.product.shop.name}, {timeAgo(order.createdAt).toLowerCase()}
           </p>
           <p className="text-[15px]">
-            {order.quantity} × {order.priceEtb === null ? "price not recorded" : etb(order.priceEtb)}
+            {order.quantity} × {order.priceEtb === null ? t("activity.noPrice") : etb(order.priceEtb)}
           </p>
         </div>
       </div>
       {order.sellerNote && (
         <p className="mt-2 rounded-control bg-forest-tint px-3 py-2 text-[15px]">
-          <span className="font-semibold">From the shop:</span> {order.sellerNote}
+          <span className="font-semibold">{t("activity.fromShop")}</span> {order.sellerNote}
         </p>
       )}
-      {order.status === "confirmed" && <p className="mt-2 text-sm text-muted">The shop confirmed your request. Arrange payment and pickup with them directly.</p>}
+      {order.status === "confirmed" && <p className="mt-2 text-sm text-muted">{t("activity.confirmed")}</p>}
       {open && !confirming && (
         <button type="button" onClick={() => setConfirming(true)} className="mt-1 min-h-10 text-sm font-semibold text-clay">
-          Cancel request
+          {t("activity.cancel")}
         </button>
       )}
       {confirming && (
         <div className="mt-2 flex items-center gap-2">
           <button type="button" onClick={cancel} className="btn bg-clay text-surface">
-            Yes, cancel it
+            {t("activity.cancelYes")}
           </button>
           <button type="button" onClick={() => setConfirming(false)} className="btn-secondary">
-            Keep it
+            {t("activity.keep")}
           </button>
         </div>
       )}
@@ -71,13 +72,13 @@ function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
   );
 }
 
-const WAITING: Record<Thread["status"], string> = { ai: "Answered by the shop's AI agent", needs_seller: "Waiting for the seller", seller: "The seller is replying" };
+const WAITING: Record<Thread["status"], TextKey> = { ai: "thread.ai", needs_seller: "thread.waiting", seller: "thread.seller" };
 
 function Requests() {
   const { data, error, loading, reload } = useLoad(api.orders, "orders", 8000);
-  if (loading) return <Loading label="Loading requests" />;
+  if (loading) return <Loading label={t("activity.loading")} />;
   if (!data) return <ErrorNote message={error ?? ""} onRetry={reload} />;
-  if (!data.length) return <Empty title="No requests yet" text="When you request a product, the shop's answer shows up here." />;
+  if (!data.length) return <Empty title={t("activity.noRequests")} text={t("activity.noRequestsText")} />;
   return (
     <ul className="divide-y divide-line">
       {data.map((order) => (
@@ -90,9 +91,9 @@ function Requests() {
 function Messages() {
   const { go } = useShared();
   const { data, error, loading, reload } = useLoad(api.threads, "threads", 8000);
-  if (loading) return <Loading label="Loading messages" />;
+  if (loading) return <Loading label={t("activity.loading")} />;
   if (!data) return <ErrorNote message={error ?? ""} onRetry={reload} />;
-  if (!data.length) return <Empty title="No messages yet" text="Open a product and tap “Ask the shop” to start a conversation." />;
+  if (!data.length) return <Empty title={t("activity.noMessages")} text={t("activity.noMessagesText")} />;
   return (
     <ul className="divide-y divide-line">
       {data.map((thread) => (
@@ -106,7 +107,7 @@ function Messages() {
               </span>
               <span className="block truncate text-[15px] text-muted">{thread.messages[0]?.text}</span>
               <span className={`text-[13px] font-medium ${thread.status === "needs_seller" ? "text-gold" : "text-emerald"}`}>
-                {thread.shop.name}. {WAITING[thread.status]}
+                {thread.shop.name}. {t(WAITING[thread.status])}
               </span>
             </span>
           </button>
@@ -120,7 +121,7 @@ export default function Activity({ tab = "requests" }: { tab?: "requests" | "mes
   const { canOrder, replace } = useShared();
   return (
     <main className="px-4 pt-4">
-      <h1 className="text-xl font-semibold">Your activity</h1>
+      <h1 className="text-xl font-semibold">{t("activity.title")}</h1>
       <div className="mt-3 flex gap-6 border-b border-line">
         {(["requests", "messages"] as const).map((name) => (
           <button
@@ -128,9 +129,9 @@ export default function Activity({ tab = "requests" }: { tab?: "requests" | "mes
             type="button"
             aria-current={tab === name ? "page" : undefined}
             onClick={() => replace({ name: "activity", tab: name })}
-            className={`-mb-px min-h-11 border-b-2 font-semibold capitalize ${tab === name ? "border-forest text-forest" : "border-transparent text-muted"}`}
+            className={`-mb-px min-h-11 border-b-2 font-semibold ${tab === name ? "border-forest text-forest" : "border-transparent text-muted"}`}
           >
-            {name}
+            {t(`activity.${name}`)}
           </button>
         ))}
       </div>

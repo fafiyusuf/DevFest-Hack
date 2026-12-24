@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel, type Content, type FunctionDeclaration } from "@google/genai";
+import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type FunctionDeclaration } from "@google/genai";
 import { z } from "zod";
 import { env } from "../env.js";
 
@@ -82,6 +82,8 @@ export class GeminiProvider implements AiProvider {
         httpOptions: { timeout },
         systemInstruction: system,
         tools: [{ functionDeclarations: tools }],
+        // Always a tool call, never loose text: the reply is a tool too, so stray notes cannot reach a customer.
+        toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } },
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     }));

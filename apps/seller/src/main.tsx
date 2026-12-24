@@ -2,8 +2,11 @@ import { StyleProvider } from "@ant-design/cssinjs";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App as AntApp, ConfigProvider } from "antd";
+import { suggestLanguage } from "../../shared/i18n";
 import App from "./App";
 import "./index.css";
+
+suggestLanguage(navigator.language);
 
 const theme = {
   token: {

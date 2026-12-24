@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { etb } from "../../../shared/format";
 import { api, type Product } from "../api";
 import { useShared } from "../nav";
-import { haptic } from "../telegram";
+import { t } from "../../../shared/i18n";
+import { askToMessage, haptic } from "../telegram";
 import { ErrorNote } from "./ui";
 
 export default function RequestSheet({ product, onClose }: { product: Product; onClose: () => void }) {
@@ -23,13 +24,14 @@ export default function RequestSheet({ product, onClose }: { product: Product; o
     setSending(true);
     setError("");
     try {
+      await askToMessage();
       await api.createOrder({ productId: product.id, quantity, message: message.trim() || null });
       haptic("success");
       onClose();
       go({ name: "activity", tab: "requests" });
     } catch (cause) {
       haptic("error");
-      setError(cause instanceof Error ? cause.message : "Could not send the request");
+      setError(cause instanceof Error ? cause.message : t("error.generic"));
       setSending(false);
     }
   }
@@ -45,34 +47,34 @@ export default function RequestSheet({ product, onClose }: { product: Product; o
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 id="request-title" className="text-lg font-semibold">
-              Request this product
+              {t("request.title")}
             </h2>
             <p className="text-sm text-muted">
               {product.name}, {product.shop.name}
             </p>
           </div>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="-mt-1 -mr-2 grid size-11 place-items-center">
+          <button type="button" onClick={() => dialog.current?.close()} aria-label={t("common.close")} className="-mt-1 -mr-2 grid size-11 place-items-center">
             <X size={20} />
           </button>
         </div>
 
         <div className="mt-4 flex items-center justify-between">
           <span id="quantity-label" className="font-medium">
-            Quantity
+            {t("request.quantity")}
           </span>
           <div className="flex items-center gap-1" role="group" aria-labelledby="quantity-label">
-            <button type="button" aria-label="Fewer" disabled={quantity === 1} onClick={() => setQuantity(quantity - 1)} className="btn-secondary w-11 px-0">
+            <button type="button" aria-label={t("request.fewer")} disabled={quantity === 1} onClick={() => setQuantity(quantity - 1)} className="btn-secondary w-11 px-0">
               <Minus size={18} />
             </button>
             <output className="w-10 text-center font-semibold">{quantity}</output>
-            <button type="button" aria-label="More" disabled={quantity === 100} onClick={() => setQuantity(quantity + 1)} className="btn-secondary w-11 px-0">
+            <button type="button" aria-label={t("request.more")} disabled={quantity === 100} onClick={() => setQuantity(quantity + 1)} className="btn-secondary w-11 px-0">
               <Plus size={18} />
             </button>
           </div>
         </div>
 
         <label className="mt-4 block font-medium" htmlFor="request-message">
-          Message to the shop <span className="font-normal text-muted">(optional)</span>
+          {t("request.message")}
         </label>
         <textarea
           id="request-message"
@@ -80,15 +82,15 @@ export default function RequestSheet({ product, onClose }: { product: Product; o
           maxLength={500}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          placeholder="When would you like it, and how can the shop reach you?"
+          placeholder={t("request.placeholder")}
           className="field mt-1.5 resize-none"
         />
 
         <div className="mt-4 flex items-baseline justify-between border-t border-line pt-3">
-          <span className="text-muted">Listed total</span>
+          <span className="text-muted">{t("request.total")}</span>
           <span className="text-lg font-bold">{etb(product.priceEtb * quantity)}</span>
         </div>
-        <p className="mt-1 text-sm text-muted">This is a request, not a payment. The shop will confirm or decline it.</p>
+        <p className="mt-1 text-sm text-muted">{t("request.note")}</p>
 
         {error && (
           <div className="mt-3">
@@ -96,7 +98,7 @@ export default function RequestSheet({ product, onClose }: { product: Product; o
           </div>
         )}
         <button type="submit" disabled={sending} className="btn-primary mt-4 w-full">
-          {sending ? "Sending…" : "Send request"}
+          {t(sending ? "request.sending" : "request.send")}
         </button>
       </form>
     </dialog>
