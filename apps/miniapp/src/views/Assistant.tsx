@@ -2,8 +2,7 @@ import { Scale, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { conditionLabel, etb, shortSpecs, timeAgo } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
-import { useLoad } from "../../../shared/useLoad";
-import { api, type Recommendation } from "../api";
+import type { Recommendation } from "../api";
 import { CompareToggle } from "../components/ProductCard";
 import { Availability, Empty, ErrorNote, Loading, ProductImage, SampleTag } from "../components/ui";
 import { MAX_COMPARED, useShared } from "../nav";
@@ -44,10 +43,19 @@ function Pick({ item, best }: { item: Recommendation; best: boolean }) {
   );
 }
 
+/** The API answers once, at the end, so these follow the usual time of each step. */
+function Progress() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timers = [setTimeout(() => setStep(1), 2500), setTimeout(() => setStep(2), 5000)];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return <Loading label={t((["assistant.searching", "assistant.comparing", "assistant.preparing"] as const)[step])} />;
+}
+
 export default function Assistant() {
   const { chat, thinking, chatError, sendToAssistant, setCompared, go } = useShared();
   const [text, setText] = useState("");
-  const shops = useLoad(api.shops, "shops");
   const latest = useRef<HTMLParagraphElement>(null);
   const last = chat[chat.length - 1];
 
@@ -107,7 +115,7 @@ export default function Assistant() {
             </div>
           ),
         )}
-        {thinking && <Loading label={t("assistant.searching", { n: shops.data?.length ?? "" })} />}
+        {thinking && <Progress />}
         {chatError && <ErrorNote message={chatError} />}
         {!thinking && last?.role === "assistant" && last.followUps.length > 0 && (
           <div className="flex flex-wrap gap-2">
