@@ -2,7 +2,8 @@
 // Prints each reply and trace, and checks the behaviour that must never break.
 import { receiveShopperMessage } from "../src/conversations.js";
 import { answerEscalation, saveAnswer } from "../src/escalations.js";
-import { defaultProvider, usage } from "../src/ai/provider.js";
+import { defaultProvider } from "../src/ai/failover.js";
+import { usage } from "../src/ai/provider.js";
 import type { Step } from "../src/agent/agent.js";
 import { prisma } from "../src/db.js";
 import { guessLanguage } from "../src/i18n.js";

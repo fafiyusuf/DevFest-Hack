@@ -1,3 +1,7 @@
+/** Comma-separated values, without quotes, blanks or repeats. */
+const list = (...values: (string | undefined)[]) => [
+  ...new Set(values.flatMap((value) => (value ?? "").split(",")).map((item) => item.trim().replace(/^["']|["']$/g, "")).filter(Boolean)),
+];
 const flag = (value: string | undefined) => value === "true";
 
 export const isProduction = process.env.NODE_ENV === "production";
@@ -5,7 +9,12 @@ export const isProduction = process.env.NODE_ENV === "production";
 export const env = {
   port: Number(process.env.PORT || 3000),
   botToken: process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN || "",
-  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+  geminiApiKeys: list(process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEYS),
+  // Used only when Gemini cannot answer.
+  groqApiKeys: list(process.env.GROQ_API_KEY, process.env.GROQ_API_KEY_2),
+  groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+  // The text model cannot read photos.
+  groqVisionModel: process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b",
   geminiModel: process.env.AGENT_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash",
   // Search and short checks, where a shopper is waiting.
   fastModel: process.env.FAST_MODEL || "gemini-3.5-flash-lite",

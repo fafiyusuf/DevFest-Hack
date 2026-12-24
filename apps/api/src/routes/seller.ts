@@ -291,7 +291,7 @@ export function sellerRoutes(provider: AiProvider | null) {
       response.json({ text: result.text, escalated: Boolean(result.escalation), reason: result.escalation?.reason ?? null, steps: result.steps });
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
-      throw new HttpError(503, provider ? "The AI service is unavailable right now" : "The AI agent needs GEMINI_API_KEY on the server");
+      throw new HttpError(503, provider ? "The AI service is unavailable right now" : "The AI agent needs an AI key on the server");
     }
   });
 

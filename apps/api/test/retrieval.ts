@@ -2,7 +2,7 @@
 // Voyage's free tier allows 3 calls a minute, so reranking is paced. Set VOYAGE_PACE_MS=0 with a paid key.
 import { readFileSync } from "node:fs";
 import { retrieve, type Ranked } from "../src/ai/catalogue.js";
-import { defaultProvider } from "../src/ai/provider.js";
+import { defaultProvider } from "../src/ai/failover.js";
 import { facets, understand } from "../src/ai/shopper.js";
 import { search } from "../src/ai/voyage.js";
 import { paced } from "./paced.js";

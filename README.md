@@ -45,6 +45,7 @@ The seed replaces the three sample shops and everything in them, and leaves othe
 | `TELEGRAM_WEBHOOK_SECRET` | Checking that bot updates come from Telegram |
 | `TELEGRAM_POLLING=true` | Running the bot without a public address |
 | `GEMINI_API_KEY` | All AI features. `AGENT_MODEL` and `FAST_MODEL` choose the models |
+| `GEMINI_API_KEYS`, `GROQ_API_KEY`, `GROQ_API_KEY_2` | Optional backups when the first key is over its limit or Gemini is down |
 | `VOYAGE_API_KEY` | Search by meaning. Without it, search uses keywords |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Product photo upload |
 | `DEMO_SHOPPER=true` | Sending requests and messages from a normal browser. Ignored in production |
@@ -97,7 +98,8 @@ docker run -p 3000:3000 --env-file production.env gebeya
 
 - The API reads the shopper's need, finds matching listings in the database, and gives the model only those.
 - Recommended product ids must be in that list. Prices, percentages and time spans in the text must appear in the data the model received. An answer that breaks this is retried once, then dropped. This check covers numbers, not every possible claim.
-- If Gemini fails, shoppers see an "AI is unavailable" notice with plain catalogue results, and questions to a shop go to the seller.
+- If a Gemini key fails, the API tries the other keys and then Groq, within 12 seconds for a search step and 20 seconds for an agent step. Logs name the provider, never the key or the message.
+- If all of them fail, shoppers see an "AI is unavailable" notice with plain catalogue results, and questions to a shop go to the seller.
 - The seller's agent sees one shop only. Discounts, unconfirmed stock and unknown facts go to the owner, and it stays silent while the seller has taken over.
 - The agent can only reach a customer through one checked tool, so its notes are never sent.
 - Price ranges need at least three comparable listings and describe listed prices, not market value.

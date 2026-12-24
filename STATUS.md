@@ -7,7 +7,7 @@ Audited and updated 24 December 2026, about 21:40 (Addis Ababa). Feature freeze 
 - **Not verified**: the code exists, but it needs a real phone, the live bot or a person to confirm.
 - **Missing**: not built.
 
-Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (48 pass, AI simulated). *live agent* = `npm run eval:agent -w api` (real model, all checks pass). *live search* = `npm run eval -w api` (real models, 18 of 18). *browser* = both apps driven in Chrome at 360 px and 1280 px.
+Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (54 pass, AI simulated). *live agent* = `npm run eval:agent -w api` (real model, all checks pass). *live search* = `npm run eval -w api` (real models, 18 of 18). *browser* = both apps driven in Chrome at 360 px and 1280 px.
 
 **Nothing is deployed and nothing has run on a phone yet.** The Neon database still lacks two migrations, so the current code does not work against it.
 
@@ -36,6 +36,7 @@ Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (48 pas
 | 6 | Tools | Done | 8 of 9. `check_offer` belongs to negotiation |
 | 6 | Guardrails in code | Done | Tests for prices, stock and takeover |
 | 6 | Save for next time, stock answers expire, prices never saved | Done | Test "never saves a price, and lets stock answers expire" |
+| 6 | Provider failover: Gemini keys, then Groq | Done | `src/ai/failover.ts`, `src/ai/groq.ts`, tests, live with a broken first key. Facts stay checked, but on Groq one Afaan Oromo question was answered in English and the Amharic was clumsy |
 | 7 | Price statistics, limited and not enough data, sample label | Done | `src/insights.ts`, tests, browser |
 | 8 | `initData` check | Partial | `src/auth.ts`, tests with signed data. No real Telegram session yet |
 | 8 | Webhook secret and repeated updates | Done | Tests |
@@ -78,7 +79,7 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 
 **P0, tonight**
 1. Migrate and seed Neon (needs the team's yes: the seed replaces the sample shops).
-2. Billing on Gemini and a payment method on Voyage. The free limits (3 Voyage calls a minute) will break a live demo.
+2. Billing on Gemini and a payment method on Voyage. The free limits (3 Voyage calls a minute) will break a live demo. The extra keys help less than they seem: both Groq keys share one quota, and Gemini keys only add quota if they come from different projects.
 3. Deploy, then `npm run bot:setup`.
 4. Phone check, steps below.
 5. Native speaker review of `apps/shared/locales/am.json` and `om.json`.

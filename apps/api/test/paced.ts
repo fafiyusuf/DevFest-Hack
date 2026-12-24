@@ -1,4 +1,4 @@
-import type { AiProvider } from "../src/ai/provider.js";
+import { ProvidersFailedError, type AiProvider } from "../src/ai/provider.js";
 
 /** Keeps live checks inside Gemini's free quota. Set GEMINI_PACE_MS=0 with a paid key. */
 export function paced(provider: AiProvider, gapMs = Number(process.env.GEMINI_PACE_MS ?? 4500)): AiProvider {
@@ -12,7 +12,7 @@ export function paced(provider: AiProvider, gapMs = Number(process.env.GEMINI_PA
         return await action();
       } catch (error) {
         const status = (error as { status?: number }).status ?? 0;
-        if (attempt === 3 || (status !== 429 && status < 500)) throw error;
+        if (attempt === 3 || (!(error instanceof ProvidersFailedError) && status !== 429 && status < 500)) throw error;
         next = next.then(() => new Promise((resolve) => setTimeout(resolve, 12_000)));
       }
     }

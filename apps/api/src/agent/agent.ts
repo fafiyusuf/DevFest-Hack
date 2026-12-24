@@ -2,7 +2,7 @@ import type { Content } from "@google/genai";
 import type { Shop } from "@prisma/client";
 import { z } from "zod";
 import { groundingSource, priceDifferences, unsupportedNumbers } from "../ai/grounding.js";
-import { AiError, runStructured, type AiProvider } from "../ai/provider.js";
+import { AiError, ProvidersFailedError, runStructured, type AiProvider } from "../ai/provider.js";
 import { LANGUAGE_NAMES, type Language } from "../ai/shopper.js";
 import { prisma, publicProduct } from "../db.js";
 import { asLanguage, guessLanguage, t } from "../i18n.js";
@@ -60,7 +60,7 @@ const STOCK_WORDS = /\b(available|in stock|we have|have (it|one|them|this)|got (
 const OWNER_PROMISE = /\b(ask|asked|asking|check|checking|confirm|contact)\b[^.?!]{0,30}\b(owner|seller)\b|ባለቤት|ባለሱቅ|\babbaa (suuqii|qabeenyaa|dukkaanaa)\b/i;
 
 export async function runAgent(provider: AiProvider | null, request: AgentRequest): Promise<AgentResult> {
-  if (!provider) throw new AiError("GEMINI_API_KEY is not set");
+  if (!provider) throw new AiError("No AI key is set");
   const started = Date.now();
   const { shop, ownerAnswer } = request;
   const context: ToolContext = {
@@ -128,6 +128,7 @@ export async function runAgent(provider: AiProvider | null, request: AgentReques
       // One retry covers a dropped connection. Provider errors can hold the full request, so only the start is kept.
       console.error("Agent model call failed:", String((error as Error)?.message).slice(0, 200));
       try {
+        if (error instanceof ProvidersFailedError) throw error;
         turn = await provider.chat({ system: AGENT_PROMPT, contents, tools });
       } catch {
         return giveUp("The AI service did not respond.");
