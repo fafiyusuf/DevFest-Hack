@@ -13,7 +13,7 @@
 
 - Tested with 16 laptops. Search quality on a large or mixed catalogue is unknown.
 - The number check covers prices and other numbers, not every possible claim.
-- Amharic and Afaan Oromo texts have not been reviewed by a native speaker.
+- Amharic, Afaan Oromo, Somali and Tigrinya texts have not been reviewed by a native speaker. In our live tests the AI wrote Somali and Tigrinya less naturally than Amharic.
 
 ## Cost for 1,000 conversations
 

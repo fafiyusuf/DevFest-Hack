@@ -10,6 +10,7 @@ import { prisma } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
 import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
 import { requireOwner, requireSeller, sellerForShop, signIn, signOut, startSession } from "../identity.js";
+import { LANGUAGES } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
 import { agentTestLimit, loginLimit } from "../limits.js";
 import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
@@ -26,7 +27,7 @@ export const shopInput = z.object({
   paymentPolicy: optionalText(600),
   returnPolicy: optionalText(600),
   agentEnabled: z.boolean(),
-  ownerLanguage: z.enum(["en", "am", "om"]),
+  ownerLanguage: z.enum(LANGUAGES),
 });
 
 export const shopSelect = {

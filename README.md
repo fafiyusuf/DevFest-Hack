@@ -2,7 +2,7 @@
 
 Shop smarter. Discover more.
 
-Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers open a shop in the same Mini App, or use the web dashboard, and an AI agent answers their customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot work in Amharic, Afaan Oromo and English. Built by Team Divas for DevFest Addis 2026, Challenge 01 (AI-Powered Telegram Mini Apps).
+Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers open a shop in the same Mini App, or use the web dashboard, and an AI agent answers their customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot work in Amharic, Afaan Oromo, Somali, Tigrinya and English. Built by Team Divas for DevFest Addis 2026, Challenge 01 (AI-Powered Telegram Mini Apps).
 
 All seeded shops and listings are **sample data** and are labelled that way in both apps. The laptop pictures are generated illustrations, not photos of the listed models.
 
@@ -13,7 +13,7 @@ All seeded shops and listings are **sample data** and are labelled that way in b
 | `apps/miniapp` | Telegram Mini App: assistant, listings, comparison, requests, messages, and selling |
 | `apps/seller` | Seller dashboard: overview, products, enquiries, orders, AI agent, analytics, settings |
 | `apps/api` | Express REST API, Prisma schema, search and AI (`src/ai`), seller agent (`src/agent`), Telegram bot (`src/telegram`) |
-| `apps/shared` | Theme, types, formatting and the texts in three languages (`locales`) |
+| `apps/shared` | Theme, types, formatting and the texts in five languages (`locales`) |
 
 React, TypeScript, Vite and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini and Voyage AI for AI, and Cloudinary for product photos.
 

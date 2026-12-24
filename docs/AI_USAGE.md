@@ -22,4 +22,4 @@ Plain code does the rest: budgets, price statistics, permissions, order rules, a
 
 ## While building it
 
-AI coding assistants wrote much of the code, and the Amharic and Afaan Oromo interface texts, which need review by a native speaker. A mistake we caught is in [AI_MISTAKES.md](../AI_MISTAKES.md).
+AI coding assistants wrote much of the code, and the Amharic, Afaan Oromo, Somali and Tigrinya interface texts, which need review by a native speaker. A mistake we caught is in [AI_MISTAKES.md](../AI_MISTAKES.md).

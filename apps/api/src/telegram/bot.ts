@@ -6,9 +6,8 @@ import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
 import { HttpError } from "../http.js";
-import { asLanguage, LANGUAGES, t } from "../i18n.js";
+import { asLanguage, LANGUAGES, t, type Language } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
-import type { Language } from "../ai/shopper.js";
 import { decideOrder } from "../orders.js";
 import { telegram, type Button, type SendOptions } from "./client.js";
 import { channelPost, importPost } from "./channel.js";
@@ -74,7 +73,9 @@ async function languageOf(user: z.output<typeof person>, shop: Shop | null): Pro
   return asLanguage(saved?.language ?? user.language_code?.slice(0, 2));
 }
 
-const languageButtons: Button[][] = [LANGUAGES.map((code) => ({ text: t(code, "language.name"), callback_data: `lang:${code}` }))];
+const languageButton = (code: Language) => ({ text: t(code, "language.name"), callback_data: `lang:${code}` });
+// Five names do not fit in one row on a phone.
+const languageButtons: Button[][] = [LANGUAGES.slice(0, 2).map(languageButton), LANGUAGES.slice(2).map(languageButton)];
 
 async function onMessage(provider: AiProvider | null, message: Message, user: z.output<typeof person>) {
   const chat = message.chat.id;

@@ -7,7 +7,7 @@ Audited and updated 24 December 2026, about 22:45 (Addis Ababa). Feature freeze 
 - **Not verified**: the code exists, but it needs a real phone, the live bot or a person to confirm.
 - **Missing**: not built.
 
-Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (60 pass, AI and Telegram simulated). *live agent* = `npm run eval:agent -w api` (real model, all checks pass). *live search* = `npm run eval -w api` (real models, 18 of 18). *browser* = both apps driven in Chrome at 360 px and 1280 px.
+Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (70 pass, AI and Telegram simulated). *live agent* = `npm run eval:agent -w api` (real model, all checks pass). *live search* = `npm run eval -w api` (real models, 18 of 18). *browser* = both apps driven in Chrome at 360 px and 1280 px.
 
 **Nothing is deployed and nothing has run on a phone yet.** The Neon database still lacks three migrations, so the current code does not work against it.
 
@@ -73,8 +73,9 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | 12 | Architecture, one page, AI usage, data and cost, demo script | Done | `docs/` |
 | 12 | One real AI mistake | Done | `AI_MISTAKES.md` |
 | 12 | Backup video | Missing | Team |
-| 13 | Every text in three languages, script fails on a missing key | Done | `apps/shared/locales`, `test/locales.test.ts` |
-| 13 | Native speaker review of Amharic and Afaan Oromo | **Missing, blocks the demo** | All texts were written by AI |
+| 13 | Every text in five languages, script fails on a missing key | Done | `apps/shared/locales`, `test/locales.test.ts` |
+| 13 | Somali and Tigrinya in both apps, the bot and the AI | Partial | Added 25 December: all texts, language detection and safety checks (tests), all main screens at 360 px (browser), search and shop questions with the live model. The AI's own Somali and Tigrinya is uneven |
+| 13 | Native speaker review of Amharic, Afaan Oromo, Somali and Tigrinya | **Missing, blocks the demo** | All texts were written by AI |
 | 13 | Agent answers in the customer's language, owner asked in theirs | Partial | Live agent. Some live Afaan Oromo sentences read badly to us, for example the reply after an order. A speaker must judge them |
 
 ## Acceptance tests (section 11)
@@ -101,7 +102,7 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 2. Billing on Gemini and a payment method on Voyage. The free limits (3 Voyage calls a minute) will break a live demo. The extra keys help less than they seem: Voyage counts per account, and in a live test six of our seven keys behaved like one account. Together they allow about 6 calls a minute, and one search needs 2. Both Groq keys share one quota, and Gemini keys only add quota if they come from different projects.
 3. Deploy, then `npm run bot:setup`.
 4. Phone check, steps below.
-5. Native speaker review of `apps/shared/locales/am.json` and `om.json`.
+5. Native speaker review of `am.json`, `om.json`, `so.json` and `ti.json` in `apps/shared/locales`.
 
 **P1, before 14:00**
 6. Real listings from willing shops, added by the owner under Sell, then `npm run eval` again.

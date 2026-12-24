@@ -22,7 +22,7 @@ model Shop {
   agentEnabled    Boolean        @default(true)
   // The owner's Telegram chat, set when they open the bot's connect link.
   ownerTelegramId String?        @unique
-  ownerLanguage   String         @default("en") // en | am | om
+  ownerLanguage   String         @default("en") // en | am | om | so | ti
   isSample        Boolean        @default(false)
   createdAt       DateTime       @default(now())
   products        Product[]

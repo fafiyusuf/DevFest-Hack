@@ -16,7 +16,7 @@ async function main() {
   await telegram.client.call("setMyCommands", {
     commands: [
       { command: "start", description: "Start" },
-      { command: "language", description: "አማርኛ / Afaan Oromoo / English" },
+      { command: "language", description: "አማርኛ / Afaan Oromoo / Soomaali / ትግርኛ / English" },
       { command: "login", description: "Seller dashboard" },
     ],
   });

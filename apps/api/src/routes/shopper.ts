@@ -6,6 +6,7 @@ import { assist, compare, explain } from "../ai/shopper.js";
 import { receiveShopperMessage, shopperThread } from "../conversations.js";
 import { prisma, publicProduct } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
+import { LANGUAGES } from "../i18n.js";
 import { requireShopper } from "../identity.js";
 import { comparableListings, priceRanges } from "../insights.js";
 import { aiLimit, writeLimit } from "../limits.js";
@@ -28,7 +29,7 @@ const productQuery = z.object({
     .optional(),
 });
 
-const language = z.enum(["en", "am", "om"]).optional();
+const language = z.enum(LANGUAGES).optional();
 
 const aiUnavailable = (error: unknown): never => {
   if (error instanceof AiError) throw new HttpError(503, "The AI service is unavailable right now. Please try again shortly.");
@@ -135,7 +136,7 @@ export function shopperRoutes(provider: AiProvider | null) {
   });
 
   router.put("/me", requireShopper, writeLimit, async (request, response) => {
-    const chosen = parse(z.object({ language: z.enum(["en", "am", "om"]) }), request.body);
+    const chosen = parse(z.object({ language: z.enum(LANGUAGES) }), request.body);
     const { id: shopperId } = request.shopper!;
     await prisma.telegramUser.upsert({ where: { id: shopperId }, create: { id: shopperId, ...chosen }, update: chosen });
     response.json(chosen);

@@ -2,14 +2,17 @@ import { useSyncExternalStore } from "react";
 import am from "./locales/am.json";
 import en from "./locales/en.json";
 import om from "./locales/om.json";
+import so from "./locales/so.json";
+import ti from "./locales/ti.json";
 
-export type Language = "en" | "am" | "om";
+/** In the order people see them. */
+export const LANGUAGES = ["am", "om", "so", "ti", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
 export type TextKey = keyof typeof en;
-export const LANGUAGES: Language[] = ["am", "om", "en"];
 
-const texts: Record<Language, Record<TextKey, string>> = { en, am, om };
+const texts: Record<Language, Record<TextKey, string>> = { en, am, om, so, ti };
 const STORAGE = "gebeya-language";
-const isLanguage = (value: unknown): value is Language => value === "en" || value === "am" || value === "om";
+const isLanguage = (value: unknown): value is Language => LANGUAGES.some((language) => language === value);
 
 const stored = (() => {
   try {

@@ -120,7 +120,7 @@
   "assistant.new": "አዲስ ፍለጋ",
   "assistant.subtitle": "AI በገበያ ላይ ባሉ ዕቃዎች ብቻ ይመልሳል። ዝርዝሩን ከሱቁ ያረጋግጡ።",
   "assistant.empty": "የሚፈልጉትን ይግለጹ",
-  "assistant.emptyText": "በጀትዎንና ለምን እንደሚጠቀሙበት ይጥቀሱ። በአማርኛ፣ በአፋን ኦሮሞ ወይም በእንግሊዝኛ ይጻፉ።",
+  "assistant.emptyText": "በጀትዎንና ለምን እንደሚጠቀሙበት ይጥቀሱ። በአማርኛ፣ በአፋን ኦሮሞ፣ በሶማሊኛ፣ በትግርኛ ወይም በእንግሊዝኛ ይጻፉ።",
   "assistant.searching": "እየፈለግን ነው…",
   "assistant.comparing": "ዕቃዎችን እያነጻጸርን ነው…",
   "assistant.preparing": "መልስዎን እያዘጋጀን ነው…",

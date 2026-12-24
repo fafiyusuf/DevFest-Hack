@@ -4,7 +4,7 @@
 
 **The problem.** Shoppers ask the same questions in one shop chat after another: how much, is it available, does it come with a charger. Owners answer them again and again, or too late.
 
-**For shoppers.** A Telegram Mini App. Describe what you need in Amharic, Afaan Oromo or English. See matching listings from several shops, compare them, check the listed price against similar listings, ask the shop, and send an order request.
+**For shoppers.** A Telegram Mini App. Describe what you need in Amharic, Afaan Oromo, Somali, Tigrinya or English. See matching listings from several shops, compare them, check the listed price against similar listings, ask the shop, and send an order request.
 
 **For shops.** A seller opens a shop inside the same Mini App, without a password, and adds products there or reviews drafts made from posts in their own public channel. Nothing is published until they check it. An AI agent answers from the shop's own listings and policies. When it does not know, it asks the owner on Telegram. The owner replies once, the customer gets the answer in their own language, and the owner can save it so the next customer is answered at once. The owner sees every step the agent took and can take over at any time.
 

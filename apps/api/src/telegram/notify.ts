@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { env } from "../env.js";
-import { asLanguage, guessLanguage, t } from "../i18n.js";
+import { asLanguage, guessLanguage, t, type Language } from "../i18n.js";
 import { telegram, type Button } from "./client.js";
 
 const etb = (amount: number) => `${amount.toLocaleString("en-US")} ETB`;
@@ -60,7 +60,7 @@ export const notifyOwnerOfOrder = (orderId: string) =>
   });
 
 /** `place` is where the app opens: "?sell" or "?product=<id>". */
-export const openApp = (language: "en" | "am" | "om", place = "", label = "bot.openApp"): Button[][] | undefined =>
+export const openApp = (language: Language, place = "", label = "bot.openApp"): Button[][] | undefined =>
   env.appUrl.startsWith("https://") ? [[{ text: t(language, label), web_app: { url: `${env.appUrl}/${place}` } }]] : undefined;
 
 export const notifyOwnerOfImport = (candidateId: string) =>
