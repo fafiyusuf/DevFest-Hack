@@ -28,7 +28,8 @@ export const env = {
   webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET ?? "",
   // Fetches bot messages without a public address. For local work and laptop demos.
   telegramPolling: flag(process.env.TELEGRAM_POLLING),
-  corsOrigins: (process.env.CORS_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
+  // The Mini App on Vercel calls this API from its own address. CORS_ORIGINS replaces this list.
+  corsOrigins: (process.env.CORS_ORIGINS || "https://dev-fest-hack.vercel.app").split(",").map((origin) => origin.trim()).filter(Boolean),
   // Lets a plain browser act as a shopper without Telegram. Never honoured in production.
   demoShopper: flag(process.env.DEMO_SHOPPER) && !isProduction,
 };
