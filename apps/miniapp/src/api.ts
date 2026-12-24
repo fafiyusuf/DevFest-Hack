@@ -35,6 +35,7 @@ export type AssistantAnswer = {
   followUps: string[];
   relaxed: string[];
   closest: boolean;
+  maxPriceEtb: number | null;
 };
 export type Order = {
   id: string;

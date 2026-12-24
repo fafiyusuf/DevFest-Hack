@@ -50,6 +50,8 @@ export type AssistantAnswer = {
   relaxed: string[];
   /** True when nothing matched well and these are only the closest listings. */
   closest: boolean;
+  /** The budget that was understood, so a saved search can still label a price that rises later. */
+  maxPriceEtb: number | null;
 };
 
 export type Language = "en" | "am" | "om";
@@ -160,6 +162,7 @@ async function assistWithAi(
     followUps: answer.followUps.slice(0, 3),
     relaxed,
     closest: weak,
+    maxPriceEtb: needs.maxPriceEtb,
   };
 }
 
@@ -201,6 +204,7 @@ async function plainSearch(message: string, categories: string[], brands: string
     followUps: [],
     relaxed,
     closest: false,
+    maxPriceEtb: needs.maxPriceEtb,
   };
 }
 

@@ -1,11 +1,13 @@
-import { Scale, SendHorizontal } from "lucide-react";
+import { Plus, Scale, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { conditionLabel, etb, shortSpecs, timeAgo } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
-import type { Recommendation } from "../api";
+import { useLoad } from "../../../shared/useLoad";
+import { api, type Recommendation } from "../api";
 import { CompareToggle } from "../components/ProductCard";
 import { Availability, Empty, ErrorNote, Loading, ProductImage, SampleTag } from "../components/ui";
 import { MAX_COMPARED, useShared } from "../nav";
+import { refresh } from "../searches";
 
 function Pick({ item, best }: { item: Recommendation; best: boolean }) {
   const { go } = useShared();
@@ -54,7 +56,8 @@ function Progress() {
 }
 
 export default function Assistant() {
-  const { chat, thinking, chatError, sendToAssistant, setCompared, go } = useShared();
+  const { chat, thinking, chatError, sendToAssistant, setCompared, go, openSearch } = useShared();
+  const listings = useLoad(api.products, "products");
   const [text, setText] = useState("");
   const latest = useRef<HTMLParagraphElement>(null);
   const last = chat[chat.length - 1];
@@ -74,7 +77,14 @@ export default function Assistant() {
   return (
     <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
       <header className="sticky top-0 z-20 border-b border-line bg-ivory px-4 py-3">
-        <h1 className="text-[17px] font-semibold">{t("assistant.title")}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[17px] font-semibold">{t("assistant.title")}</h1>
+          {chat.length > 0 && (
+            <button type="button" onClick={() => openSearch(null)} className="flex min-h-9 shrink-0 items-center gap-1 text-sm font-semibold text-forest">
+              <Plus size={16} /> {t("assistant.new")}
+            </button>
+          )}
+        </div>
         <p className="text-[13px] text-muted">{t("assistant.subtitle")}</p>
       </header>
 
@@ -82,8 +92,9 @@ export default function Assistant() {
         {!chat.length && !thinking && (
           <Empty title={t("assistant.empty")} text={t("assistant.emptyText")} />
         )}
-        {chat.map((entry, index) =>
-          entry.role === "shopper" ? (
+        {chat.map((entry, index) => {
+          const picks = entry.role === "assistant" ? refresh(entry.recommendations, entry.maxPriceEtb, listings.data) : [];
+          return entry.role === "shopper" ? (
             <p key={index} ref={index >= chat.length - 2 ? latest : undefined} className="ml-auto scroll-mt-24 w-fit max-w-[85%] rounded-card rounded-br-sm bg-forest px-3.5 py-2.5 whitespace-pre-wrap text-surface">
               {entry.text}
             </p>
@@ -92,20 +103,20 @@ export default function Assistant() {
               <p className={`leading-relaxed whitespace-pre-wrap ${entry.mode === "fallback" ? "rounded-control bg-gold-tint px-3 py-2.5 text-[15px] text-gold" : ""}`}>
                 {entry.text}
               </p>
-              {entry.closest && entry.recommendations.length > 0 && <p className="text-sm font-semibold text-gold">{t("assistant.closest")}</p>}
-              {entry.recommendations.length > 0 && (
+              {entry.closest && picks.length > 0 && <p className="text-sm font-semibold text-gold">{t("assistant.closest")}</p>}
+              {picks.length > 0 && (
                 <ul className="space-y-3">
-                  {entry.recommendations.map((item, position) => (
-                    <Pick key={item.product.id} item={item} best={entry.mode === "ai" && !entry.closest && position === 0 && entry.recommendations.length > 1} />
+                  {picks.map((item, position) => (
+                    <Pick key={item.product.id} item={item} best={entry.mode === "ai" && !entry.closest && position === 0 && picks.length > 1} />
                   ))}
                 </ul>
               )}
-              {entry.recommendations.length > 1 && (
+              {picks.length > 1 && (
                 <button
                   type="button"
                   className="btn-secondary w-full"
                   onClick={() => {
-                    setCompared(entry.recommendations.slice(0, MAX_COMPARED).map((item) => item.product));
+                    setCompared(picks.slice(0, MAX_COMPARED).map((item) => item.product));
                     go({ name: "compare" });
                   }}
                 >
@@ -113,8 +124,8 @@ export default function Assistant() {
                 </button>
               )}
             </div>
-          ),
-        )}
+          );
+        })}
         {thinking && <Progress />}
         {chatError && <ErrorNote message={chatError} />}
         {!thinking && last?.role === "assistant" && last.followUps.length > 0 && (

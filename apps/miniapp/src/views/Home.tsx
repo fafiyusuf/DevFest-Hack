@@ -1,7 +1,8 @@
 import { ArrowRight, Search, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { conditionLabel, etb } from "../../../shared/format";
-import { chooseLanguage, languageName, LANGUAGES, t, useLanguage, type TextKey } from "../../../shared/i18n";
+import { t, type TextKey } from "../../../shared/i18n";
+import LanguageSelect from "../../../shared/LanguageSelect";
 import { api, isPreview, type Product } from "../api";
 import ProductCard from "../components/ProductCard";
 import { Empty, ErrorNote, Loading, SampleTag } from "../components/ui";
@@ -28,7 +29,6 @@ export default function Home() {
   const [need, setNeed] = useState("");
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<TextKey[]>([]);
-  const language = useLanguage();
   const [shopId, setShopId] = useState("");
   const [category, setCategory] = useState("");
   const products = useLoad(api.products, "products");
@@ -52,7 +52,7 @@ export default function Home() {
 
   function ask(text: string) {
     if (!text.trim()) return;
-    sendToAssistant(text);
+    sendToAssistant(text, true);
     go({ name: "assistant" });
   }
 
@@ -70,15 +70,9 @@ export default function Home() {
         <div className="px-4 pt-5 pb-6">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-baseline gap-2 text-[17px] font-bold whitespace-nowrap">
-              Gebeya AI <span className="text-sm font-medium opacity-80 max-[430px]:hidden" lang="am">ገበያ</span>
+              Gebeya AI <span className="text-sm font-medium opacity-80" lang="am">ገበያ</span>
             </p>
-            <div role="group" aria-label={t("home.language")} className="flex rounded-full bg-forest p-0.5 text-[13px] font-medium">
-              {LANGUAGES.map((item) => (
-                <button key={item} type="button" lang={item} aria-pressed={language === item} onClick={() => chooseLanguage(item)} className={`min-h-9 rounded-full px-2 whitespace-nowrap ${language === item ? "bg-ivory text-forest-deep" : ""}`}>
-                  {languageName(item)}
-                </button>
-              ))}
-            </div>
+            <LanguageSelect className="min-h-11 rounded-control border border-ivory/30 bg-forest px-3 text-[15px] font-medium text-ivory" />
           </div>
           <h1 className="mt-5 text-[26px] leading-tight font-semibold text-balance">
             {displayName ? t("home.titleName", { name: displayName }) : t("home.title")}

@@ -9,7 +9,7 @@ type MainButton = {
 
 type TelegramWebApp = {
   initData: string;
-  initDataUnsafe?: { user?: { first_name?: string; language_code?: string } };
+  initDataUnsafe?: { user?: { id?: number; first_name?: string; language_code?: string } };
   isVersionAtLeast(version: string): boolean;
   ready(): void;
   expand(): void;
@@ -37,6 +37,9 @@ export const initData = active?.initData ?? "";
 
 /** Only for the greeting. The API verifies initData before it trusts who the shopper is. */
 export const displayName = active?.initDataUnsafe?.user?.first_name;
+
+/** Only to keep saved searches of two accounts on one phone apart. */
+export const userId = active?.initDataUnsafe?.user?.id;
 
 export const languageCode = active?.initDataUnsafe?.user?.language_code;
 

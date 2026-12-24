@@ -1,7 +1,8 @@
 import { ReceiptText, Scale, Sparkles, Store, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isPreview, type Product } from "./api";
-import { MAX_COMPARED, SharedContext, type ChatEntry, type Shared, type View } from "./nav";
+import { MAX_COMPARED, SharedContext, type Shared, type View } from "./nav";
+import { addEntry, loadSearches, resumable, saveSearches } from "./searches";
 import { bindBackButton, initData } from "./telegram";
 import { chooseLanguage, chosenLanguage, t, useLanguage, type TextKey } from "../../shared/i18n";
 import { useLoad } from "../../shared/useLoad";
@@ -47,10 +48,15 @@ export default function App() {
   const language = useLanguage();
   const [online, setOnline] = useState(navigator.onLine);
   const [compared, setCompared] = useState<Product[]>([]);
-  const [chat, setChat] = useState<ChatEntry[]>([]);
-  const [thinking, setThinking] = useState(false);
-  const [chatError, setChatError] = useState("");
-  const busy = useRef(false);
+  const [searches, setSearches] = useState(loadSearches);
+  const [searchId, setSearchId] = useState(() => resumable(searches));
+  const [pending, setPending] = useState<string[]>([]);
+  const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
+  const busy = useRef(new Set<string>());
+  const chat = useMemo(() => searches.find((item) => item.id === searchId)?.chat ?? [], [searches, searchId]);
+  const thinking = searchId !== null && pending.includes(searchId);
+  const chatError = (searchId && chatErrors[searchId]) || "";
+  useEffect(() => saveSearches(searches), [searches]);
 
   useEffect(() => {
     const onPop = () => setPlace(fromHistory());
@@ -71,32 +77,35 @@ export default function App() {
   useEffect(() => bindBackButton(depth > 0 ? back : null), [depth, back]);
 
   const sendToAssistant = useCallback(
-    async (raw: string) => {
+    async (raw: string, fresh = false) => {
       const message = raw.trim();
-      if (!message || busy.current) return;
-      busy.current = true;
-      setThinking(true);
-      setChatError("");
-      setChat([...chat, { role: "shopper", text: message }]);
-      const lastPicks = chat.findLast((entry) => entry.role === "assistant" && entry.recommendations.length > 0);
+      const id = fresh || !searchId ? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` : searchId;
+      if (!message || busy.current.has(id)) return;
+      const earlier = id === searchId ? chat : [];
+      busy.current.add(id);
+      setSearchId(id);
+      setPending((current) => [...current, id]);
+      setChatErrors((current) => ({ ...current, [id]: "" }));
+      setSearches((current) => addEntry(current, id, { role: "shopper", text: message }));
+      const lastPicks = earlier.findLast((entry) => entry.role === "assistant" && entry.recommendations.length > 0);
       try {
         const answer = await api.assistant({
           message,
-          history: chat.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 2000) })),
+          history: earlier.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 2000) })),
           shownProductIds: lastPicks?.role === "assistant" ? lastPicks.recommendations.map((item) => item.product.id) : [],
         });
-        setChat((current) => [
-          ...current,
-          { role: "assistant", text: answer.mode === "ai" ? answer.reply : t(answer.recommendations.length ? "assistant.fallback" : "assistant.fallbackEmpty"), mode: answer.mode, recommendations: answer.recommendations, followUps: answer.followUps, closest: answer.closest },
-        ]);
+        setSearches((current) =>
+          addEntry(current, id, { role: "assistant", text: answer.mode === "ai" ? answer.reply : t(answer.recommendations.length ? "assistant.fallback" : "assistant.fallbackEmpty"), mode: answer.mode, recommendations: answer.recommendations, followUps: answer.followUps, closest: answer.closest, maxPriceEtb: answer.maxPriceEtb }),
+        );
       } catch (cause) {
-        setChatError(cause instanceof Error ? cause.message : t("assistant.error"));
+        const text = cause instanceof Error ? cause.message : t("assistant.error");
+        setChatErrors((current) => ({ ...current, [id]: text }));
       } finally {
-        busy.current = false;
-        setThinking(false);
+        busy.current.delete(id);
+        setPending((current) => current.filter((item) => item !== id));
       }
     },
-    [chat],
+    [chat, searchId],
   );
 
   const toggleCompare = useCallback(
@@ -111,8 +120,8 @@ export default function App() {
 
   const canOrder = !isPreview && (Boolean(initData) || Boolean(config.data?.demoShopper));
   const shared = useMemo<Shared>(
-    () => ({ go, replace, back, canOrder, compared, toggleCompare, setCompared, chat, thinking, chatError, sendToAssistant }),
-    [go, replace, back, canOrder, compared, toggleCompare, chat, thinking, chatError, sendToAssistant],
+    () => ({ go, replace, back, canOrder, compared, toggleCompare, setCompared, chat, thinking, chatError, sendToAssistant, searches, openSearch: setSearchId }),
+    [go, replace, back, canOrder, compared, toggleCompare, chat, thinking, chatError, sendToAssistant, searches],
   );
 
   // A language picked earlier, here or in the bot, wins. A choice made on this device is shared with both.

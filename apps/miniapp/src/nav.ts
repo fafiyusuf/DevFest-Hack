@@ -1,10 +1,13 @@
 import { createContext, useContext } from "react";
 import type { Recommendation, Product } from "./api";
+import type { SavedSearch } from "./searches";
+
+export type ActivityTab = "searches" | "messages" | "requests";
 
 export type View =
   | { name: "home" }
   | { name: "assistant" }
-  | { name: "activity"; tab?: "requests" | "messages" }
+  | { name: "activity"; tab?: ActivityTab }
   | { name: "product"; id: string }
   | { name: "compare" }
   | { name: "thread"; id: string }
@@ -12,7 +15,7 @@ export type View =
 
 export type ChatEntry =
   | { role: "shopper"; text: string }
-  | { role: "assistant"; text: string; mode: "ai" | "fallback"; recommendations: Recommendation[]; followUps: string[]; closest: boolean };
+  | { role: "assistant"; text: string; mode: "ai" | "fallback"; recommendations: Recommendation[]; followUps: string[]; closest: boolean; maxPriceEtb?: number | null };
 
 export type Shared = {
   go: (view: View) => void;
@@ -26,7 +29,11 @@ export type Shared = {
   chat: ChatEntry[];
   thinking: boolean;
   chatError: string;
-  sendToAssistant: (text: string) => void;
+  /** `fresh` starts a new search instead of continuing the open one. */
+  sendToAssistant: (text: string, fresh?: boolean) => void;
+  searches: SavedSearch[];
+  /** Opens a saved search, or an empty one. */
+  openSearch: (id: string | null) => void;
 };
 
 export const SharedContext = createContext<Shared | null>(null);

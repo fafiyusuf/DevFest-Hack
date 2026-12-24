@@ -47,6 +47,7 @@ Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (54 pas
 | 9 | Search box, language toggle, 3 examples, card contents | Done | Browser |
 | 9 | Useful result in about 5 s | Partial | Five live searches took 5.5 to 13.9 s from this laptop. A paid key and a nearby server should help; measure after deploying |
 | 9 | At most one follow-up question | Not verified | Left to the prompt, not measured |
+| 9 | Activity keeps searches, messages and requests | Done | Browser: still there after a refresh. Searches are kept on the device, so they do not follow the shopper to another phone |
 | 9 | Loading, empty, error and offline states | Partial | Built. Offline was not tried in a browser |
 | 10 | Deployed | Missing | `Dockerfile` builds, and the container serves the API and both apps locally. Needs a host |
 | 10 | Real catalogues from 2 or 3 shops | Missing | All listings are sample data |

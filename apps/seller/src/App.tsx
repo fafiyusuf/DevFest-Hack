@@ -1,7 +1,8 @@
 import { Badge, Button, Drawer } from "antd";
 import { Bot, ChartColumn, LayoutDashboard, LogOut, Menu, MessagesSquare, Package, ReceiptText, Settings, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { chooseLanguage, languageName, LANGUAGES, t, useLanguage, type TextKey } from "../../shared/i18n";
+import { t, useLanguage, type TextKey } from "../../shared/i18n";
+import LanguageSelect from "../../shared/LanguageSelect";
 import { useLoad } from "../../shared/useLoad";
 import { api, ApiError, errorText, isPreview, type Me } from "./api";
 import { href, readHash, SessionContext, type Page, type Session } from "./nav";
@@ -33,18 +34,9 @@ function Brand() {
   );
 }
 
-export function LanguagePicker() {
-  const language = useLanguage();
-  return (
-    <div role="group" aria-label={t("home.language")} className="-mx-2 flex w-fit rounded-full border border-forest p-0.5 text-[13px]">
-      {LANGUAGES.map((item) => (
-        <button key={item} type="button" lang={item} aria-pressed={language === item} onClick={() => chooseLanguage(item)} className={`min-h-8 rounded-full px-2 whitespace-nowrap ${language === item ? "bg-ivory font-semibold text-forest-deep" : ""}`}>
-          {languageName(item)}
-        </button>
-      ))}
-    </div>
-  );
-}
+export const LanguagePicker = () => (
+  <LanguageSelect className="min-h-10 w-full max-w-48 rounded-control border border-ivory/30 bg-forest px-3 text-[15px] text-ivory" />
+);
 
 function Navigation({ me, page, counts, onLogout }: { me: Me; page: Page; counts: Partial<Record<Page, number>>; onLogout: () => void }) {
   return (

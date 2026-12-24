@@ -6,7 +6,7 @@
 - Laptop pictures are generated illustrations.
 - "Listed prices" describe the listings on Gebeya AI only. They are not a market value. Fewer than 3 comparable listings show "not enough data", and 3 or 4 are marked as limited.
 - We do not scrape other sites or Telegram channels.
-- Searches are logged without any shopper id, to show shops what people did not find.
+- Searches are logged without any shopper id, to show shops what people did not find. A shopper's own search history (the last 20) stays on their device.
 
 ## Limits
 
