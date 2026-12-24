@@ -69,6 +69,19 @@ The current seller dashboard remains useful for staff on a desktop. The Mini App
 
 For this hackathon, accept **public channels only**. Never collect or display personal phone numbers from advert text. Use a seller-approved image or a link to the original post; do not silently copy third-party photos into a new catalogue.
 
+### Scraping public pages and older listings (separate from connecting a channel)
+
+**Yes, scraping is part of the longer-term data plan.** A connected bot receives new channel posts; it cannot fetch arbitrary old posts through the Bot API. A source-specific collector could read publicly accessible channel preview pages such as `t.me/s/<channel>` or public product pages on a website. This path needs its own implementation and source review:
+
+1. Choose one category and a small list of public sources. Check each site's access rules and obtain permission where needed, especially before storing or displaying photos. Never use private groups, a logged-in session, or personal contact details.
+2. Fetch gently, with a clear schedule, request limits, and retry limits. Store the original URL, source name, post or product ID, observed date, listed price, and raw text needed for audit. Do not assume a scraped price or stock state is still current.
+3. Extract fields into a **candidate**, normalize ETB and model/specifications, and deduplicate reposts by source ID plus product fingerprint. Reject uncertain price/currency instead of guessing.
+4. If the seller owns the connected channel, send candidates to that seller for review and stock confirmation before publishing them as orderable `Product` records.
+5. If the source is an unrelated marketplace or shop, store it separately as a read-only `MarketListing`. Show its source link and last-observed date for comparison; send the buyer to the original listing. Do not create a fake seller account, accept an order on that seller's behalf, or claim stock is verified.
+6. Recheck sources and expire stale observations. Keep price history as dated observations; a missing or deleted public page must not silently remain a current offer.
+
+For the hackathon, build the connected seller-channel path only after manual onboarding and the buyer-to-seller request work. A small public-page collector is useful if the team specifically pursues Challenge 02's channel-plus-website data requirement, but a scraper alone does not satisfy its deduplication and three-answer requirements. Tina Mart or Hulumarket pages are possible sources to evaluate, not assumed feeds or partners.
+
 ### Buyer finds and requests a product
 
 1. Buyer opens the Mini App inside Telegram and types a need such as “16 GB laptop under 50,000 birr.”
@@ -100,6 +113,9 @@ flowchart LR
   C[Public seller channel] --> W[Telegram webhook]
   W --> Q[Import review queue]
   Q --> A
+  E[Public channel/site pages] --> R[Scheduled source collectors]
+  R --> X[Read-only market listings]
+  X --> D
   A --> D[(PostgreSQL: shops, products, requests, observations)]
   B[Buyer in Telegram] --> U[Mini App: search and compare]
   U --> A
@@ -111,9 +127,10 @@ flowchart LR
 | --- | --- | --- |
 | `apps/miniapp/src/App.tsx` and new seller views | Add buyer/seller entry, mobile shop creation, manual first-product form, import-review screen, and a compact requests inbox. Reuse shared UI/types where practical. | A new seller completes signup and publishes a real product from a phone inside Telegram. |
 | `apps/api/src/auth.ts`, `identity.ts` | Reuse signed Telegram `initData`; add shop membership lookup and owner/staff authorization. Keep existing password login for current desktop sellers until account linking is explicit. | One seller cannot edit another shop by changing a URL or body `shopId`. |
-| `apps/api/prisma/schema.prisma` | Add `ShopMember(shopId, telegramUserId, role)`, `ShopChannel(shopId, channelId, username, status)`, and `ImportCandidate(channelId, messageId, extractedFields, status, sourceUrl, observedAt)` with unique source keys. Add product origin/source/last-confirmed fields and `PriceObservation` only when price history is implemented. | Duplicate webhook deliveries do not create duplicate products; every imported listing has provenance. |
+| `apps/api/prisma/schema.prisma` | Add `ShopMember(shopId, telegramUserId, role)`, `ShopChannel(shopId, channelId, username, status)`, and `ImportCandidate(channelId, messageId, extractedFields, status, sourceUrl, observedAt)` with unique source keys. Add a separate `MarketListing` for unrelated public sources, product origin/source/last-confirmed fields, and `PriceObservation` only when price history is implemented. | Duplicate imports do not create duplicate products; every imported listing has provenance and the correct ownership. |
 | New API merchant routes | `GET /api/merchant/me`, `POST /api/merchant/shops`, scoped product and import endpoints, and a channel-connect/verify endpoint. Apply input limits and validation. | Manual publish works with Telegram identity and without a CLI-created password. |
 | New bot webhook route | Verify Telegram's webhook secret header, accept the required `channel_post` and `edited_channel_post` update types, process idempotently, and log failures without token or private message content. | A new public channel post appears once in the seller's review queue. |
+| Optional source collectors | Add one adapter per approved public channel preview or website; record URL/date, normalize and deduplicate, and store unrelated sources as `MarketListing` rather than seller-owned `Product`. | Re-running a collector updates observations without duplicate offers or fabricated seller ownership. |
 | `apps/api/src/ai` | Add a bounded-time provider fallback for temporary AI errors; validate extracted fields and shopper explanations. No provider may override missing seller facts. | An AI outage leads to an honest catalogue result and never a fabricated price or stock claim. |
 | `apps/api/src/insights.ts` | Exclude sample and stale data from real insights, normalize comparable groups, count distinct shops, return evidence links, and say “not enough data” below the threshold. Add price history only when observations exist. | Reposts cannot create a false median or trend. |
 | Deployment/configuration | Use stable public HTTPS for the Mini App and webhook; put bot/API/AI credentials in server environment variables. Update BotFather's Mini App URL. | Judge opens the bot on their own phone without a local tunnel or setup. |
@@ -130,7 +147,7 @@ Telegram's official documentation specifies validating Mini App `initData` on th
 
 **Priority 3 — Complete buyer-to-seller handoff.** Ask an outside tester to search, compare, send a request, and receive a real seller reply without instructions. Fix whatever blocks that journey.
 
-**Priority 4 — Channel import, if time allows.** Connect the participating seller's public channel and turn one new post into a reviewed listing. Keep manual entry as the reliable path. Do not attempt arbitrary marketplace scraping, historical backfill, payments, or a full billing system before the live demo works.
+**Priority 4 — Channel import, if time allows.** Connect the participating seller's public channel and turn one new post into a reviewed listing. Keep manual entry as the reliable path. Defer public-page scraping, historical backfill, payments, and billing until the live demo works.
 
 **Priority 5 — Stronger comparison, if data supports it.** Add a second and third real seller or clearly show “not enough data.” Never use three fictional sample shops to claim real market intelligence.
 
