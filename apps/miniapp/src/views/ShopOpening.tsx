@@ -5,7 +5,7 @@ import { useShared } from "../nav";
 import { haptic } from "../telegram";
 
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-/** Three.js is large, so it loads on its own, after the page. */
+/** Three.js is large, so only people who open a shop download it. */
 export const loadRibbon = () => import("../ribbon");
 
 /** Shown once, right after a shop is created: a ribbon is cut, and the shop is open. */
@@ -54,36 +54,4 @@ export default function ShopOpening({ shopName, onDone }: { shopName: string; on
       </div>
     </main>
   );
-}
-
-const PLAYED = "ribbon-played";
-
-/** The same ribbon, cut over the shop when the app opens. Once per visit, and it never blocks the page behind it. */
-export function OpeningRibbon() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [show, setShow] = useState(() => !still.matches && !sessionStorage.getItem(PLAYED));
-
-  useEffect(() => {
-    if (!show) return;
-    let stop: (() => void) | undefined;
-    let gone = false;
-    const finish = () => setShow(false);
-    // On a slow connection the ribbon would arrive while someone is already reading, so it is skipped.
-    const giveUp = window.setTimeout(finish, 4000);
-    loadRibbon()
-      .then(({ playRibbon }) => {
-        window.clearTimeout(giveUp);
-        if (gone || !canvas.current) return;
-        sessionStorage.setItem(PLAYED, "1");
-        stop = playRibbon(canvas.current, () => {}, finish);
-      })
-      .catch(finish);
-    return () => {
-      gone = true;
-      window.clearTimeout(giveUp);
-      stop?.();
-    };
-  }, [show]);
-
-  return show && <canvas ref={canvas} aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 mx-auto size-full max-w-lg" />;
 }
