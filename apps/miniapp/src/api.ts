@@ -1,5 +1,5 @@
 import { demoProducts } from "../../demo-products";
-import type { Message, OrderStatus, Product as BaseProduct, ThreadProduct, ThreadStatus } from "../../shared/types";
+import type { Message, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread, ThreadProduct, ThreadStatus } from "../../shared/types";
 import { chosenLanguage, t, type Language, type TextKey } from "../../shared/i18n";
 import { initData } from "./telegram";
 
@@ -17,6 +17,7 @@ export type PriceRange = {
 };
 export type Insights = {
   minimumListings: number;
+  minimumShops: number;
   count: number;
   shopCount: number;
   stats: { lowest: number; highest: number; median: number } | null;
@@ -25,7 +26,7 @@ export type Insights = {
   oldest: string | null;
   newest: string | null;
   includesSample: boolean;
-  listings: { id: string; priceEtb: number; condition: string; shopName: string; sourceUrl: string | null; updatedAt: string }[];
+  listings: { id: string; priceEtb: number; condition: string; shopName: string; sourceUrl: string | null; confirmedAt: string }[];
 };
 export type Recommendation = { product: Product; reason: string | null; tradeOff: string | null; overBudget: boolean };
 export type AssistantAnswer = {
@@ -55,6 +56,30 @@ export type Thread = {
   shop: { id: string; name: string };
   messages: Message[];
 };
+export type SellerProduct = BaseProduct & { requests: number; enquiries: number };
+export type Merchant =
+  | { shop: null; botUsername: string | null }
+  | {
+      shop: SellerShop;
+      role: "owner" | "staff";
+      channel: { username: string; title: string; connectedAt: string } | null;
+      imports: number;
+      uploadsConfigured: boolean;
+      botUsername: string | null;
+    };
+export type NewShop = Pick<SellerShop, "name" | "location" | "phone" | "openingHours" | "deliveryPolicy" | "paymentPolicy" | "returnPolicy" | "ownerLanguage">;
+/** A channel post waiting for the seller. A field the post does not state is null. */
+export type ImportCandidate = {
+  id: string;
+  text: string;
+  fields: Partial<Omit<ProductInput, "specs"> & { cpu: string | null; ramGb: number | null; storageGb: number | null }> & { isProduct?: boolean };
+  status: "review" | "changed";
+  sourceUrl: string;
+  productId: string | null;
+  observedAt: string;
+  hasPhoto: boolean;
+  alreadyListed: { id: string; name: string; priceEtb: number } | null;
+};
 export type Explanation = { summary: string; specs: { label: string; meaning: string }[] };
 export type Comparison = { summary: string; bestFor: { productId: string; text: string }[] };
 
@@ -73,25 +98,29 @@ function demoShopperId() {
 // The server explains errors in English for developers. People see these, in their language.
 const ERRORS: Record<number, TextKey> = { 401: "error.signIn", 404: "error.notFound", 409: "error.duplicateOrder", 429: "error.busy", 503: "error.ai" };
 
-async function call<T>(path: string, options: { body?: unknown; method?: string; signal?: AbortSignal } = {}): Promise<T> {
+type Options = { body?: unknown; method?: string; signal?: AbortSignal; errors?: Record<number, TextKey> };
+
+async function call<T>(path: string, options: Options = {}): Promise<T> {
   if (isPreview) throw new Error(t("error.preview"));
+  const form = options.body instanceof FormData ? options.body : undefined;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method: options.method ?? (options.body === undefined ? "GET" : "POST"),
       headers: {
-        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(options.body === undefined || form ? {} : { "Content-Type": "application/json" }),
         ...(initData ? { Authorization: `tma ${initData}` } : { "X-Demo-Shopper": demoShopperId() }),
       },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : form ? form : JSON.stringify(options.body),
       signal: options.signal,
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
     throw new Error(t("error.connection"), { cause: error });
   }
+  if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!response.ok || data === null) throw new Error(t(ERRORS[response.status] ?? "error.generic"));
+  if (!response.ok || data === null) throw new Error(t(options.errors?.[response.status] ?? ERRORS[response.status] ?? "error.generic"));
   return data;
 }
 
@@ -121,4 +150,43 @@ export const api = {
   thread: (threadId: string) => call<Thread>(`/conversations/${id(threadId)}`),
   ask: (productId: string, text: string) => call<Thread>("/conversations", { body: { productId, text } }),
   sendMessage: (threadId: string, text: string) => call<Thread>(`/conversations/${id(threadId)}/messages`, { body: { text } }),
+};
+
+const SELLER_ERRORS: Record<number, TextKey> = { 400: "s.error.invalid", 409: "s.error.changed", 503: "s.error.service" };
+const sell = <T>(path: string, options: Options = {}) => call<T>(path, { ...options, errors: { ...SELLER_ERRORS, ...options.errors } });
+
+/** Selling from inside Telegram. The server finds the shop from the signed account, so no shop is ever named here. */
+export const merchant = {
+  me: () => sell<Merchant>("/merchant/me"),
+  openShop: (body: NewShop) => sell<SellerShop>("/merchant/shops", { body, errors: { 409: "sell.oneShop" } }),
+  saveShop: (body: SellerShop) => sell<SellerShop>("/seller/shop", { method: "PUT", body }),
+  products: () => sell<SellerProduct[]>("/seller/products"),
+  createProduct: (body: ProductInput) => sell<BaseProduct>("/seller/products", { body }),
+  updateProduct: (productId: string, body: ProductInput) => sell<BaseProduct>(`/seller/products/${id(productId)}`, { method: "PATCH", body }),
+  confirmProduct: (productId: string) => sell<BaseProduct>(`/seller/products/${id(productId)}/confirm`, { method: "POST" }),
+  deleteProduct: (productId: string) => sell<void>(`/seller/products/${id(productId)}`, { method: "DELETE" }),
+  uploadPhoto: (productId: string, file: File) => {
+    const body = new FormData();
+    body.append("image", file);
+    return sell<BaseProduct>(`/seller/products/${id(productId)}/image`, { method: "POST", body, errors: { 400: "s.prod.photoHint" } });
+  },
+  orders: () => sell<SellerOrder[]>("/seller/orders"),
+  decide: (orderId: string, status: "confirmed" | "rejected" | "cancelled", sellerNote: string | null) =>
+    sell<SellerOrder>(`/seller/orders/${id(orderId)}`, { method: "PATCH", body: { status, sellerNote } }),
+  threads: () => sell<SellerThread[]>("/seller/conversations"),
+  reply: (threadId: string, text: string) => sell<SellerThread>(`/seller/conversations/${id(threadId)}/messages`, { body: { text } }),
+  handBack: (threadId: string) => sell<SellerThread>(`/seller/conversations/${id(threadId)}`, { method: "PATCH", body: { status: "ai" } }),
+  answer: (questionId: string, text: string) => sell<SellerThread>(`/seller/escalations/${id(questionId)}/answer`, { body: { text } }),
+  saveAnswer: (questionId: string, save: boolean) =>
+    sell<{ result: "saved" | "skipped" | "price" | "personal" }>(`/seller/escalations/${id(questionId)}/save`, { body: { save } }),
+  connectChannel: (username: string) =>
+    sell<{ username: string }>("/merchant/channel", {
+      body: { username },
+      errors: { 400: "sell.channelName", 403: "sell.channelAdmin", 404: "sell.channelMissing", 409: "sell.channelBot", 422: "sell.channelTaken" },
+    }),
+  disconnectChannel: () => sell<void>("/merchant/channel", { method: "DELETE" }),
+  imports: () => sell<ImportCandidate[]>("/merchant/imports"),
+  publishImport: (importId: string, body: ProductInput & { usePhoto: boolean }) =>
+    sell<BaseProduct>(`/merchant/imports/${id(importId)}/publish`, { body, errors: { 403: "sell.channelAdmin" } }),
+  dismissImport: (importId: string) => sell<void>(`/merchant/imports/${id(importId)}/dismiss`, { method: "POST" }),
 };

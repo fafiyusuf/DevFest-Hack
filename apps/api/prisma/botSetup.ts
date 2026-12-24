@@ -1,6 +1,6 @@
 // Points the bot at this deployment: npm run bot:setup -w api. Needs APP_URL (https) and the bot token.
 import { env } from "../src/env.js";
-import { webhookSecret } from "../src/telegram/bot.js";
+import { UPDATES, webhookSecret } from "../src/telegram/bot.js";
 import { telegram } from "../src/telegram/client.js";
 import { prisma } from "../src/db.js";
 
@@ -10,7 +10,7 @@ async function main() {
   await telegram.client.call("setWebhook", {
     url: `${env.appUrl}/api/telegram/webhook`,
     secret_token: webhookSecret(),
-    allowed_updates: ["message", "callback_query"],
+    allowed_updates: UPDATES,
   });
   await telegram.client.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Gebeya AI", web_app: { url: env.appUrl } } });
   await telegram.client.call("setMyCommands", {

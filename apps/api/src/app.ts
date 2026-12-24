@@ -9,6 +9,7 @@ import { prisma } from "./db.js";
 import { env } from "./env.js";
 import { handleUpdate, secretMatches } from "./telegram/bot.js";
 import { errorHandler, HttpError } from "./http.js";
+import { merchantRoutes } from "./routes/merchant.js";
 import { sellerRoutes } from "./routes/seller.js";
 import { shopperRoutes } from "./routes/shopper.js";
 
@@ -53,6 +54,7 @@ export function createApp(provider: AiProvider | null) {
   });
 
   app.use("/api/seller", sellerRoutes(provider));
+  app.use("/api/merchant", merchantRoutes());
   app.use("/api", shopperRoutes(provider));
   app.use("/api", () => {
     throw new HttpError(404, "Not found");

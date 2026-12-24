@@ -53,6 +53,7 @@ function Prices({ product }: { product: Product }) {
   const { data } = useLoad(() => api.insights(product.id), `insights-${product.id}`);
   const { go } = useShared();
   if (!data) return null;
+  const difference = data.stats ? Math.round((product.priceEtb / data.stats.median - 1) * 100) : 0;
   return (
     <section>
       <h2 className="flex items-center gap-2 text-[17px] font-semibold">
@@ -63,7 +64,8 @@ function Prices({ product }: { product: Product }) {
       {data.stats ? (
         <div className="mt-3">
           <PriceRangeBar {...data.stats} prices={data.listings.map((listing) => listing.priceEtb)} current={product.priceEtb} />
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 font-semibold">{t(difference === 0 ? "price.same" : difference > 0 ? "price.above" : "price.below", { n: Math.abs(difference) })}</p>
+          <p className="mt-1 text-sm text-muted">
             {t("price.summary", { count: data.count, shops: data.shopCount, median: etb(data.stats.median) })}{" "}
             {t(data.match === "same_condition" ? "price.sameCondition" : "price.anyCondition")}{" "}
             {data.oldest && data.newest && t("price.dates", { from: shortDate(data.oldest), to: shortDate(data.newest) })}
@@ -73,7 +75,7 @@ function Prices({ product }: { product: Product }) {
           </p>
         </div>
       ) : (
-        <p className="mt-1 text-sm text-muted">{t("price.none", { n: data.minimumListings })}</p>
+        <p className="mt-1 text-sm text-muted">{t("price.none", { n: data.minimumListings, shops: data.minimumShops })}</p>
       )}
       {data.listings.length > 0 && (
         <ul className="mt-2 divide-y divide-line">
@@ -81,7 +83,7 @@ function Prices({ product }: { product: Product }) {
             <li key={listing.id} className="flex min-h-12 items-center gap-3">
               <button type="button" onClick={() => go({ name: "product", id: listing.id })} className="flex min-h-12 flex-1 items-center justify-between gap-3 text-left">
                 <span>
-                  {listing.shopName} <span className="text-[13px] text-muted">{conditionLabel(listing.condition)}, {shortDate(listing.updatedAt)}</span>
+                  {listing.shopName} <span className="text-[13px] text-muted">{conditionLabel(listing.condition)}, {shortDate(listing.confirmedAt)}</span>
                 </span>
                 <span className="shrink-0 font-semibold whitespace-nowrap">{etb(listing.priceEtb)}</span>
               </button>
@@ -153,7 +155,7 @@ export default function ProductDetail({ id }: { id: string }) {
             <p className="mt-1 flex flex-wrap items-center gap-x-3">
               <Availability available={product.available} />
               <span className="text-[13px] text-muted">{conditionLabel(product.condition)}</span>
-              {product.updatedAt && <span className="text-[13px] text-muted">{t("product.updated", { when: timeAgo(product.updatedAt) })}</span>}
+              {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
             </p>
             {product.available === null && <p className="mt-1 text-sm text-muted">{t("product.askFirst")}</p>}
           </section>

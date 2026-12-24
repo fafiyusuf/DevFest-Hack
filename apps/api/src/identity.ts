@@ -7,7 +7,7 @@ import { env, isProduction } from "./env.js";
 import { HttpError } from "./http.js";
 
 type Shopper = { id: string; name: string };
-type SellerIdentity = { id: string; shopId: string; email: string };
+type SellerIdentity = { id: string; shopId: string; email: string | null; role: "owner" | "staff" };
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -40,7 +40,8 @@ export const requireShopper: RequestHandler = (request, _response, next) => {
   next();
 };
 
-// Sellers: email and password, then an opaque session token in an httpOnly cookie.
+// Sellers: a Telegram account that belongs to a shop, or email and password followed by an
+// opaque session token in an httpOnly cookie.
 
 const scrypt = promisify<string, Buffer, number, Buffer>(crypto.scrypt);
 const COOKIE = "gebeya_seller";
@@ -66,7 +67,7 @@ const decoyHash = hashPassword(crypto.randomUUID());
 export async function signIn(email: string, password: string, response: Response) {
   const seller = await prisma.seller.findUnique({ where: { email } });
   const matches = await passwordMatches(password, seller?.passwordHash ?? (await decoyHash));
-  if (!seller || !matches) throw new HttpError(401, "Email or password is incorrect");
+  if (!seller || !matches || isTelegramOnly(email)) throw new HttpError(401, "Email or password is incorrect");
 
   await startSession(seller.id, response);
 }
@@ -91,7 +92,24 @@ export async function signOut(request: Request, response: Response) {
   response.clearCookie(COOKIE, cookieOptions);
 }
 
+/** Shops opened in Telegram have no email account. This one only holds sessions from /login and has no usable password. */
+export const isTelegramOnly = (email: string) => email.startsWith("telegram:");
+export async function sellerForShop(shopId: string) {
+  const existing = await prisma.seller.findFirst({ where: { shopId }, orderBy: { createdAt: "asc" } });
+  if (existing) return existing;
+  const email = `telegram:${shopId}`;
+  return prisma.seller.upsert({ where: { email }, create: { shopId, email, passwordHash: await hashPassword(crypto.randomUUID()) }, update: {} });
+}
+
 export const requireSeller: RequestHandler = async (request, _response, next) => {
+  // The Mini App signs every request. The shop always comes from the membership, never from the request.
+  const shopper = readShopper(request);
+  if (shopper) {
+    const member = await prisma.shopMember.findUnique({ where: { telegramUserId: shopper.id } });
+    if (!member) throw new HttpError(403, "This Telegram account has no shop");
+    request.seller = { id: `telegram:${shopper.id}`, shopId: member.shopId, email: null, role: member.role === "owner" ? "owner" : "staff" };
+    return next();
+  }
   const token = sessionToken(request);
   const session = token
     ? await prisma.sellerSession.findUnique({
@@ -100,6 +118,12 @@ export const requireSeller: RequestHandler = async (request, _response, next) =>
       })
     : null;
   if (!session || session.expiresAt < new Date()) throw new HttpError(401, "Please sign in");
-  request.seller = session.seller;
+  const { email, ...seller } = session.seller;
+  request.seller = { ...seller, email: isTelegramOnly(email) ? null : email, role: "owner" };
+  next();
+};
+
+export const requireOwner: RequestHandler = (request, _response, next) => {
+  if (request.seller?.role !== "owner") throw new HttpError(403, "Only the shop owner can do this");
   next();
 };

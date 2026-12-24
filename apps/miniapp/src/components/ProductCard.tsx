@@ -38,7 +38,7 @@ export default function ProductCard({ product }: { product: Product }) {
             {conditionLabel(product.condition)}, {product.shop.name}
           </span>
           <Availability available={product.available} />
-          {product.updatedAt && <span className="text-xs text-muted">{t("product.updated", { when: timeAgo(product.updatedAt) })}</span>}
+          {product.confirmedAt && <span className="text-xs text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
         </span>
       </button>
       <div className="absolute top-2 right-2">

@@ -67,7 +67,7 @@ function Navigation({ me, page, counts, onLogout }: { me: Me; page: Page; counts
       <div className="border-t border-forest px-5 py-4">
         <LanguagePicker />
         <p className="mt-3 font-semibold">{me.shop.name}</p>
-        <p className="truncate text-[13px] opacity-80">{me.email}</p>
+        {me.email && <p className="truncate text-[13px] opacity-80">{me.email}</p>}
         <button type="button" onClick={onLogout} className="mt-2 flex min-h-9 items-center gap-2 text-sm opacity-90 hover:opacity-100">
           <LogOut size={16} /> {t("s.signOut")}
         </button>

@@ -1,15 +1,33 @@
 # Status
 
-Audited and updated 24 December 2026, about 21:40 (Addis Ababa). Feature freeze 25 December 14:00, submit by 18:30.
+Audited and updated 24 December 2026, about 22:45 (Addis Ababa). Feature freeze 25 December 14:00, submit by 18:30.
 
 - **Done**: it was run and it works, on a local database.
 - **Partial**: some of it works. The gap is named.
 - **Not verified**: the code exists, but it needs a real phone, the live bot or a person to confirm.
 - **Missing**: not built.
 
-Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (54 pass, AI simulated). *live agent* = `npm run eval:agent -w api` (real model, all checks pass). *live search* = `npm run eval -w api` (real models, 18 of 18). *browser* = both apps driven in Chrome at 360 px and 1280 px.
+Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (60 pass, AI and Telegram simulated). *live agent* = `npm run eval:agent -w api` (real model, all checks pass). *live search* = `npm run eval -w api` (real models, 18 of 18). *browser* = both apps driven in Chrome at 360 px and 1280 px.
 
-**Nothing is deployed and nothing has run on a phone yet.** The Neon database still lacks two migrations, so the current code does not work against it.
+**Nothing is deployed and nothing has run on a phone yet.** The Neon database still lacks three migrations, so the current code does not work against it.
+
+We submit under **Challenge 01** only. The seller agent and the price check support that journey.
+
+## Product plan of 24 December
+
+| Step | Status | Evidence or gap |
+| --- | --- | --- |
+| Stable HTTPS deployment | Missing | Needs a host |
+| Real shop with 5 to 10 real listings | Missing | Needs a shop that agrees |
+| Open a shop from Telegram, first product | Partial | Tests with signed data, browser as a demo user. Not tried in Telegram |
+| Requests and questions handled inside the Mini App | Partial | Tests, browser: request accepted, agent's question answered, answer reached the buyer. Not tried in Telegram |
+| Edit, "still correct", stock "ask seller to confirm" | Done | Tests, browser |
+| Share link to a product | Not verified | `/start p_…` in `src/telegram/bot.ts`. Needs the live bot |
+| Connect a public channel, import new and edited posts for review | Partial | `src/telegram/channel.ts`, `src/routes/merchant.ts`, tests with simulated Telegram, review screen in the browser. Never run on a real channel |
+| Stricter price check: 2 shops, 45 days, no sample mixing, typing errors out | Done | `src/insights.ts`, tests |
+| Price history, public page scraping, payments, billing | Missing | Left out on purpose until the live demo works |
+
+**What the trial can count from stored records today:** shops, current products, searches, requests, accepted requests and questions. **Not recorded:** product views, and seller-reported sales. Response time can be worked out for questions the agent passed on, not for requests.
 
 ## Requirements
 
@@ -51,7 +69,7 @@ Evidence names: *tests* = `apps/api/test/api.test.ts` and its neighbours (54 pas
 | 9 | Loading, empty, error and offline states | Partial | Built. Offline was not tried in a browser |
 | 10 | Deployed | Missing | `Dockerfile` builds, and the container serves the API and both apps locally. Needs a host |
 | 10 | Real catalogues from 2 or 3 shops | Missing | All listings are sample data |
-| 12 | Public repo, README | Partial | Written on branch `divas-agent-rag`, not pushed |
+| 12 | Public repo, README | Partial | On branch `divas-agent-rag`. The latest commit is not pushed, and nothing is merged into `main` |
 | 12 | Architecture, one page, AI usage, data and cost, demo script | Done | `docs/` |
 | 12 | One real AI mistake | Done | `AI_MISTAKES.md` |
 | 12 | Backup video | Missing | Team |
@@ -86,7 +104,7 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 5. Native speaker review of `apps/shared/locales/am.json` and `om.json`.
 
 **P1, before 14:00**
-6. Real listings from willing shops, then `npm run eval` again.
+6. Real listings from willing shops, added by the owner under Sell, then `npm run eval` again.
 7. Live agent run on `gemini-3.8-flash`, with tests 6 and 7 in all three languages.
 8. Snap to list with a real photo.
 
@@ -104,4 +122,6 @@ Use Android Telegram first, then Hulugram.
 5. As a customer, ask if a laptop comes with a charger. The owner's phone gets a message. **Reply to that message.** The customer gets the answer.
 6. Tap "Save for next time". Ask again from another account: the answer comes without the owner.
 7. As the owner, send a laptop photo with a caption. Check the draft, then confirm.
-8. Send `/login` as the owner. The link signs in once, and fails the second time.
+8. As a new account, open Sell, open a shop and add a product. Share it, and open the link from another account.
+9. Add the bot to a test public channel, connect it under Sell, Channel, and post a product. Check the draft, publish it, edit the post, and check that the listing only changes after you agree.
+10. Send `/login` as the owner. The link signs in once, and fails the second time.

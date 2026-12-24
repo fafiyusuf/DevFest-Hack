@@ -76,17 +76,19 @@ export async function publishDraft(draftId: string, shopId: string) {
   // Claimed first, so a double tap publishes once.
   const { count } = await prisma.listingDraft.updateMany({ where: { id: draftId, status: "open" }, data: { status: "published" } });
   if (!count) return null;
-  let image = {};
-  if (uploadsConfigured() && telegram.client) {
-    try {
-      const photo = await telegram.client.download(row.photoFileId);
-      if (isSupportedImage(photo)) {
-        const uploaded = await uploadProductImage(photo, shopId);
-        image = { imageUrl: uploaded.url, imagePublicId: uploaded.publicId };
-      }
-    } catch (error) {
-      console.error("Draft photo was not uploaded:", (error as Error).message);
-    }
+  return createProduct(shopId, { ...input.data, ...(await storePhoto(row.photoFileId, shopId)), origin: "photo" });
+}
+
+/** Copies a photo the seller sent or approved. A listing without its photo is better than no listing. */
+export async function storePhoto(fileId: string, shopId: string): Promise<{ imageUrl?: string; imagePublicId?: string }> {
+  if (!uploadsConfigured() || !telegram.client) return {};
+  try {
+    const photo = await telegram.client.download(fileId);
+    if (!isSupportedImage(photo)) return {};
+    const uploaded = await uploadProductImage(photo, shopId);
+    return { imageUrl: uploaded.url, imagePublicId: uploaded.publicId };
+  } catch (error) {
+    console.error("Telegram photo was not stored:", (error as Error).message);
+    return {};
   }
-  return createProduct(shopId, { ...input.data, ...image });
 }

@@ -1,4 +1,4 @@
-import { ReceiptText, Scale, Sparkles, Store, type LucideIcon } from "lucide-react";
+import { ReceiptText, Scale, Sparkles, Store, Tag, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isPreview, type Product } from "./api";
 import { MAX_COMPARED, SharedContext, type Shared, type View } from "./nav";
@@ -11,15 +11,28 @@ import Assistant from "./views/Assistant";
 import Compare from "./views/Compare";
 import Home from "./views/Home";
 import ProductDetail from "./views/ProductDetail";
+import Sell, { SellShop } from "./views/Sell";
+import SellProduct from "./views/SellProduct";
+import SellThread from "./views/SellThread";
 import { NewThread, ThreadView } from "./views/ThreadView";
 
 const TABS: { view: View; label: TextKey; icon: LucideIcon }[] = [
   { view: { name: "home" }, label: "tab.shop", icon: Store },
   { view: { name: "assistant" }, label: "tab.assistant", icon: Sparkles },
   { view: { name: "activity" }, label: "tab.activity", icon: ReceiptText },
+  { view: { name: "sell" }, label: "tab.sell", icon: Tag },
 ];
 
 type HistoryState = { view: View; depth: number } | null;
+
+/** Buttons in the bot open the app on a product or on the seller side. */
+function linkedView(): View {
+  const query = new URLSearchParams(window.location.search);
+  const id = query.get("product");
+  return id ? { name: "product", id } : query.has("sell") ? { name: "sell" } : { name: "home" };
+}
+// Read once: "back" from a linked screen goes home, not to the link again.
+if (!window.history.state) window.history.replaceState({ view: linkedView(), depth: 0 }, "");
 const fromHistory = () => (window.history.state as HistoryState) ?? { view: { name: "home" } as View, depth: 0 };
 
 function Screen({ view }: { view: View }) {
@@ -38,6 +51,14 @@ function Screen({ view }: { view: View }) {
       return <ThreadView key={view.id} id={view.id} />;
     case "ask":
       return <NewThread key={view.product.id} product={view.product} />;
+    case "sell":
+      return <Sell tab={view.tab} />;
+    case "sellShop":
+      return <SellShop />;
+    case "sellProduct":
+      return <SellProduct product={view.product} post={view.post} />;
+    case "sellThread":
+      return <SellThread key={view.id} id={view.id} />;
   }
 }
 
@@ -156,7 +177,7 @@ export default function App() {
               <Scale size={18} /> {compared.length === 1 ? t("compare.oneMore") : t("compare.button", { n: compared.length })}
             </button>
           )}
-          <nav className="grid h-16 grid-cols-3 border-t border-line bg-surface">
+          <nav className="grid h-16 grid-cols-4 border-t border-line bg-surface">
             {TABS.map(({ view: target, label, icon: Icon }) => {
               const active = view.name === target.name;
               return (

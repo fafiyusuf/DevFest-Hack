@@ -9,14 +9,14 @@ import { sellerReplies, sellerThread } from "../conversations.js";
 import { prisma } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
 import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
-import { requireSeller, signIn, signOut, startSession } from "../identity.js";
+import { requireOwner, requireSeller, sellerForShop, signIn, signOut, startSession } from "../identity.js";
 import { createLinkToken, useLinkToken } from "../links.js";
 import { agentTestLimit, loginLimit } from "../limits.js";
 import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
 import { createProduct, optionalText, productInput, sellerProduct, updateProduct } from "../products.js";
 import { telegram } from "../telegram/client.js";
 
-const shopInput = z.object({
+export const shopInput = z.object({
   name: z.string().trim().min(2).max(80),
   location: optionalText(160),
   description: optionalText(600),
@@ -29,7 +29,7 @@ const shopInput = z.object({
   ownerLanguage: z.enum(["en", "am", "om"]),
 });
 
-const shopSelect = {
+export const shopSelect = {
   id: true,
   name: true,
   location: true,
@@ -61,7 +61,7 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.post("/login-link", loginLimit, async (request, response) => {
     const { token } = parse(z.object({ token: z.string().min(10).max(100) }), request.body);
     const shopId = await useLinkToken(token, "login");
-    const seller = shopId ? await prisma.seller.findFirst({ where: { shopId }, orderBy: { createdAt: "asc" } }) : null;
+    const seller = shopId && (await sellerForShop(shopId));
     if (!seller) throw new HttpError(401, "This link was already used or has expired. Send /login to the bot for a new one.");
     await startSession(seller.id, response);
     response.json({ ok: true });
@@ -88,13 +88,13 @@ export function sellerRoutes(provider: AiProvider | null) {
     });
   });
 
-  router.put("/shop", async (request, response) => {
+  router.put("/shop", requireOwner, async (request, response) => {
     const data = parse(shopInput, request.body);
     response.json(await prisma.shop.update({ where: { id: request.seller!.shopId }, data, select: shopSelect }));
   });
 
   /** Opens the bot and connects the owner's Telegram account to this shop. */
-  router.post("/telegram-link", async (request, response) => {
+  router.post("/telegram-link", requireOwner, async (request, response) => {
     if (!telegram.client) throw new HttpError(503, "The bot needs BOT_TOKEN on the server");
     let username: string;
     try {
@@ -130,7 +130,15 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.patch("/products/:id", async (request, response) => {
     const data = parse(productInput.partial(), request.body);
     const { id } = await ownProduct(param(request, "id"), request.seller!.shopId);
-    response.json(await updateProduct(id, data));
+    // Saving a price or stock status is the seller standing by it now.
+    const confirmed = data.priceEtb !== undefined || data.available !== undefined ? { confirmedAt: new Date() } : {};
+    response.json(await updateProduct(id, { ...data, ...confirmed }));
+  });
+
+  /** "Still correct": price and stock did not change, and shoppers see that it was checked. */
+  router.post("/products/:id/confirm", async (request, response) => {
+    const { id } = await ownProduct(param(request, "id"), request.seller!.shopId);
+    response.json(await prisma.product.update({ where: { id }, data: { confirmedAt: new Date() }, select: sellerProduct }));
   });
 
   router.post("/products/:id/reindex", async (request, response) => {

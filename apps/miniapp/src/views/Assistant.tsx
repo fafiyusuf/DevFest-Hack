@@ -29,7 +29,7 @@ function Pick({ item, best }: { item: Recommendation; best: boolean }) {
               {conditionLabel(product.condition)}, {product.shop.name}
             </span>
             <Availability available={product.available} />
-            {product.updatedAt && <span className="block text-xs text-muted">{t("product.updated", { when: timeAgo(product.updatedAt) })}</span>}
+            {product.confirmedAt && <span className="block text-xs text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
           </span>
         </button>
         <CompareToggle product={product} />

@@ -3,6 +3,7 @@
 ```mermaid
 flowchart LR
   shopper([Shopper]) --> mini[Telegram Mini App]
+  owner --> mini
   owner([Shop owner]) --> dash[Seller dashboard]
   owner <--> bot[Telegram bot]
   mini --> api[Express API]
@@ -53,6 +54,21 @@ sequenceDiagram
 ```
 
 The conversation, open questions, pending orders and every agent step are stored in the database, so the agent can stop, wait for a person and continue after a restart.
+
+## Selling from Telegram
+
+The Mini App sends Telegram's signed `initData` with every request. The server checks the signature, looks up the account in `ShopMember` and takes the shop from there, so a request cannot name another shop. Email accounts are linked only by opening a one-time link from the dashboard, never by a matching name.
+
+```mermaid
+flowchart LR
+  post[Post in the shop's public channel] -->|webhook| queue[Draft in ImportCandidate]
+  queue --> check{Seller checks it}
+  check -->|Publish| product[Product, linked to the post]
+  check -->|Not a product| gone[Dismissed]
+  product -.->|post edited| queue
+```
+
+A post is identified by channel and message number, so it is imported once. An edit proposes a change and never changes the listing by itself. Connecting a channel and publishing from it both ask Telegram whether the person and the bot are administrators.
 
 ## Rules enforced in code
 
