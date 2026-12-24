@@ -67,6 +67,10 @@ app.post("/api/auth/telegram", (request, response) => {
 });
 
 app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+  if (error instanceof SyntaxError && "status" in error && error.status === 400) {
+    response.status(400).json({ error: "Invalid JSON body" });
+    return;
+  }
   console.error(error);
   response.status(500).json({ error: "Internal server error" });
 });
