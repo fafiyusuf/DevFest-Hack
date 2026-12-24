@@ -1,5 +1,5 @@
 import { Plus, Settings } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { etb, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
 import type { SellerOrder } from "../../../shared/types";
@@ -8,7 +8,7 @@ import { merchant, type ImportCandidate, type Merchant, type SellerProduct } fro
 import { Availability, Empty, ErrorNote, Loading, OrderBadge, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
 import { askToMessage, shareLink } from "../telegram";
-import ShopOpening from "./ShopOpening";
+import ShopOpening, { loadRibbon } from "./ShopOpening";
 
 type Open = Extract<Merchant, { role: string }>;
 type From<T> = ReturnType<typeof useLoad<T>>;
@@ -60,6 +60,11 @@ export default function Sell({ tab }: { tab?: SellTab }) {
 function Seller({ tab }: { tab?: SellTab }) {
   const me = useLoad(merchant.me, "merchant", 10_000);
   const [opened, setOpened] = useState("");
+  const joining = me.data?.shop === null;
+  // Fetched while the form is filled in, so the opening starts at once.
+  useEffect(() => {
+    if (joining) void loadRibbon().catch(() => {});
+  }, [joining]);
   if (opened) return <ShopOpening shopName={opened} onDone={() => setOpened("")} />;
   if (me.loading) return <Loading label={t("activity.loading")} />;
   if (!me.data) {

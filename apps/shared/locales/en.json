@@ -446,8 +446,6 @@
   "sell.policies": "Optional. The AI agent answers buyers from these. It asks you about anything missing.",
   "sell.oneShop": "Your Telegram account already has a shop.",
   "sell.first": "Your shop is open. Add your first product so buyers can find it.",
-  "sell.ribbon": "Cut the ribbon to open your shop",
-  "sell.cut": "Cut the ribbon",
   "sell.seeShop": "See my shop",
   "sell.stillRight": "Still correct",
   "sell.share": "Share",
