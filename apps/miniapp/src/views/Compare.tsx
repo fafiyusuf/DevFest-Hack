@@ -1,11 +1,12 @@
 import { Sparkles, X } from "lucide-react";
 import { useState } from "react";
-import { availabilityLabel, capitalize, etb, specEntries, specLabel, specValue } from "../../../shared/format";
+import { availabilityLabel, conditionLabel, etb, specEntries, specLabel, specValue } from "../../../shared/format";
+import { t } from "../../../shared/i18n";
 import { api, isPreview, type Comparison, type Product } from "../api";
 import { Empty, ErrorNote, ProductImage, SampleTag, TopBar } from "../components/ui";
 import { useShared } from "../nav";
 
-type Row = { label: string; values: string[]; best?: number | null };
+type Row = { label: string; values: string[]; best?: number | null; lowest?: boolean };
 
 /** Index of the single best number, or null when values are missing or tied. */
 function bestIndex(values: (number | undefined)[], prefer: "low" | "high") {
@@ -18,15 +19,15 @@ function bestIndex(values: (number | undefined)[], prefer: "low" | "high") {
 function rowsFor(products: Product[]): Row[] {
   const keys = [...new Set(["cpu", "ramGb", "storageGb", ...products.flatMap((product) => specEntries(product.specs).map(([key]) => key))])];
   return [
-    { label: "Price", values: products.map((product) => etb(product.priceEtb)), best: bestIndex(products.map((product) => product.priceEtb), "low") },
+    { label: t("compare.price"), lowest: true, values: products.map((product) => etb(product.priceEtb)), best: bestIndex(products.map((product) => product.priceEtb), "low") },
     ...keys.map((key) => ({
       label: specLabel(key),
       values: products.map((product) => specValue(key, product.specs[key])),
       best: key.endsWith("Gb") ? bestIndex(products.map((product) => product.specs[key] as number | undefined), "high") : null,
     })),
-    { label: "Condition", values: products.map((product) => capitalize(product.condition)) },
-    { label: "Seller", values: products.map((product) => product.shop.name) },
-    { label: "Availability", values: products.map((product) => availabilityLabel(product.available)) },
+    { label: t("field.condition"), values: products.map((product) => conditionLabel(product.condition)) },
+    { label: t("compare.seller"), values: products.map((product) => product.shop.name) },
+    { label: t("compare.availability"), values: products.map((product) => availabilityLabel(product.available)) },
   ];
 }
 
@@ -42,17 +43,17 @@ export default function Compare() {
     try {
       setState({ key, result: await api.compare(compared.map((product) => product.id), lastNeed?.slice(0, 500) ?? null) });
     } catch (cause) {
-      setState({ key, error: cause instanceof Error ? cause.message : "Could not compare these products" });
+      setState({ key, error: cause instanceof Error ? cause.message : t("error.generic") });
     }
   }
 
   if (compared.length < 2) {
     return (
       <>
-        <TopBar title="Compare" />
-        <Empty title={compared.length ? "Add one more product" : "Nothing to compare yet"} text="Tap the scales on two or three listings to see them side by side.">
+        <TopBar title={t("compare.title")} />
+        <Empty title={t(compared.length ? "compare.addOne" : "compare.nothing")} text={t("compare.hint")}>
           <button type="button" className="btn-primary" onClick={() => go({ name: "home" })}>
-            Browse listings
+            {t("compare.browse")}
           </button>
         </Empty>
       </>
@@ -64,7 +65,7 @@ export default function Compare() {
   const summary = ai.result;
   return (
     <>
-      <TopBar title="Compare" />
+      <TopBar title={t("compare.title")} />
       <main className="px-4 pt-4 pb-8">
         <div className="grid gap-3" style={columns}>
           {compared.map((product) => (
@@ -77,7 +78,7 @@ export default function Compare() {
               <button
                 type="button"
                 onClick={() => toggleCompare(product)}
-                aria-label={`Remove ${product.name} from ${product.shop.name}`}
+                aria-label={t("compare.remove", { name: product.name, shop: product.shop.name })}
                 className="absolute top-1 right-1 grid size-9 place-items-center rounded-control bg-surface"
               >
                 <X size={16} />
@@ -93,7 +94,7 @@ export default function Compare() {
               <div key={row.label} className="py-2.5">
                 <dt className="text-[13px] text-muted">
                   {row.label}
-                  {same && ", same for all"}
+                  {same && `, ${t("compare.same")}`}
                 </dt>
                 {same ? (
                   <dd className="text-muted">{row.values[0]}</dd>
@@ -102,7 +103,7 @@ export default function Compare() {
                     {row.values.map((value, index) => (
                       <dd key={compared[index].id} className={`text-[15px] ${index === row.best ? "font-bold text-emerald" : "font-medium"}`}>
                         {value}
-                        {index === row.best && <span className="block text-[13px] font-medium">{row.label === "Price" ? "Lowest" : "Highest"}</span>}
+                        {index === row.best && <span className="block text-[13px] font-medium">{t(row.lowest ? "price.lowest" : "price.highest")}</span>}
                       </dd>
                     ))}
                   </div>
@@ -114,7 +115,7 @@ export default function Compare() {
 
         {!isPreview && !summary && (
           <button type="button" onClick={askAi} disabled={ai.busy} className="btn-primary mt-5 w-full">
-            <Sparkles size={18} /> {ai.busy ? "Comparing…" : "Which one suits me?"}
+            <Sparkles size={18} /> {t(ai.busy ? "compare.comparing" : "compare.which")}
           </button>
         )}
         {ai.error && (
@@ -125,7 +126,7 @@ export default function Compare() {
         {summary && (
           <section className="mt-5 rounded-card bg-forest-tint p-3.5 text-[15px]" aria-live="polite">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-forest">
-              <Sparkles size={16} /> AI comparison
+              <Sparkles size={16} /> {t("compare.ai")}
             </h2>
             <p className="mt-2 leading-relaxed">{summary.summary}</p>
             <ul className="mt-2 space-y-2">

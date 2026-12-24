@@ -1,5 +1,6 @@
 import { demoProducts } from "../../demo-products";
 import type { Message, OrderStatus, Product as BaseProduct, ThreadProduct, ThreadStatus } from "../../shared/types";
+import { chosenLanguage, t, type Language, type TextKey } from "../../shared/i18n";
 import { initData } from "./telegram";
 
 export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null } };
@@ -19,15 +20,22 @@ export type Insights = {
   count: number;
   shopCount: number;
   stats: { lowest: number; highest: number; median: number } | null;
-  listings: { id: string; priceEtb: number; condition: string; shopName: string }[];
+  match: "same_condition" | "any_condition";
+  confidence: "none" | "limited" | "good";
+  oldest: string | null;
+  newest: string | null;
+  includesSample: boolean;
+  listings: { id: string; priceEtb: number; condition: string; shopName: string; sourceUrl: string | null; updatedAt: string }[];
 };
-export type Recommendation = { product: Product; reason: string | null; tradeOff: string | null };
+export type Recommendation = { product: Product; reason: string | null; tradeOff: string | null; overBudget: boolean };
 export type AssistantAnswer = {
   mode: "ai" | "fallback";
   reply: string;
   recommendations: Recommendation[];
   followUps: string[];
   relaxed: string[];
+  closest: boolean;
+  maxPriceEtb: number | null;
 };
 export type Order = {
   id: string;
@@ -62,8 +70,11 @@ function demoShopperId() {
   return id;
 }
 
+// The server explains errors in English for developers. People see these, in their language.
+const ERRORS: Record<number, TextKey> = { 401: "error.signIn", 404: "error.notFound", 409: "error.duplicateOrder", 429: "error.busy", 503: "error.ai" };
+
 async function call<T>(path: string, options: { body?: unknown; method?: string; signal?: AbortSignal } = {}): Promise<T> {
-  if (isPreview) throw new Error("This is not available in the offline preview.");
+  if (isPreview) throw new Error(t("error.preview"));
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -77,14 +88,15 @@ async function call<T>(path: string, options: { body?: unknown; method?: string;
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    throw new Error("No connection. Check your internet and try again.", { cause: error });
+    throw new Error(t("error.connection"), { cause: error });
   }
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!response.ok || data === null) throw new Error(data?.error ?? "Something went wrong. Please try again.");
+  if (!response.ok || data === null) throw new Error(t(ERRORS[response.status] ?? "error.generic"));
   return data;
 }
 
 const id = encodeURIComponent;
+const shownLanguage = () => document.documentElement.lang as Language;
 
 export const api = {
   config: () => (isPreview ? Promise.resolve({ demoShopper: false }) : call<{ demoShopper: boolean }>("/config")),
@@ -96,10 +108,12 @@ export const api = {
     return isPreview && preview ? Promise.resolve<Product>(preview) : call<Product>(`/products/${id(productId)}`);
   },
   insights: (productId: string) => call<Insights>(`/products/${id(productId)}/insights`),
-  explain: (productId: string) => call<Explanation>(`/products/${id(productId)}/explain`, { method: "POST" }),
-  compare: (productIds: string[], need: string | null) => call<Comparison>("/compare", { body: { productIds, need } }),
+  explain: (productId: string) => call<Explanation>(`/products/${id(productId)}/explain`, { body: { language: shownLanguage() } }),
+  compare: (productIds: string[], need: string | null) => call<Comparison>("/compare", { body: { productIds, need, language: shownLanguage() } }),
   assistant: (body: { message: string; history: { role: "shopper" | "assistant"; text: string }[]; shownProductIds: string[] }) =>
-    call<AssistantAnswer>("/assistant", { body }),
+    call<AssistantAnswer>("/assistant", { body: { ...body, language: chosenLanguage() } }),
+  me: () => call<{ language: Language | null }>("/me"),
+  saveLanguage: (language: Language) => call<{ language: Language }>("/me", { method: "PUT", body: { language } }),
   orders: () => call<Order[]>("/orders"),
   createOrder: (body: { productId: string; quantity: number; message: string | null }) => call<Order>("/orders", { body }),
   cancelOrder: (orderId: string) => call<Order>(`/orders/${id(orderId)}/cancel`, { method: "POST" }),

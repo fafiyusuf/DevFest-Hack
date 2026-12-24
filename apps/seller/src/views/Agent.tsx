@@ -1,19 +1,21 @@
 import { Alert, App, Button, Input, Select, Switch } from "antd";
-import { Check, CircleHelp } from "lucide-react";
+import { Check, CircleHelp, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { plural } from "../../../shared/format";
+import { shortDate } from "../../../shared/format";
+import { t, type TextKey } from "../../../shared/i18n";
 import { useLoad } from "../../../shared/useLoad";
 import { api, errorText, type AgentReply, type Shop, type Stats } from "../api";
 import { href, useSession } from "../nav";
-import { PageHeader } from "../ui";
+import { Loaded, PageHeader } from "../ui";
+import { Steps } from "./Trace";
 
-const FACTS: { key: keyof Shop; label: string }[] = [
-  { key: "location", label: "Location" },
-  { key: "openingHours", label: "Opening hours" },
-  { key: "phone", label: "Phone" },
-  { key: "deliveryPolicy", label: "Delivery" },
-  { key: "paymentPolicy", label: "Payment" },
-  { key: "returnPolicy", label: "Returns" },
+const FACTS: { key: keyof Shop; label: TextKey }[] = [
+  { key: "location", label: "s.set.location" },
+  { key: "openingHours", label: "s.set.hours" },
+  { key: "phone", label: "s.set.phone" },
+  { key: "deliveryPolicy", label: "s.set.delivery" },
+  { key: "paymentPolicy", label: "s.set.payment" },
+  { key: "returnPolicy", label: "s.set.returns" },
 ];
 
 function TryIt() {
@@ -34,33 +36,108 @@ function TryIt() {
 
   return (
     <section>
-      <h2 className="text-lg font-semibold">Try your agent</h2>
-      <p className="text-muted">Ask what a customer might ask. Nothing is sent or saved.</p>
+      <h2 className="text-lg font-semibold">{t("s.agent.try")}</h2>
+      <p className="text-muted">{t("s.agent.tryText")}</p>
       <div className="mt-3 space-y-3">
         <Select
-          aria-label="Product the question is about"
+          aria-label={t("s.agent.about")}
           allowClear
           showSearch={{ optionFilterProp: "label" }}
-          placeholder="About a product (optional)"
+          placeholder={t("s.agent.about")}
           value={productId}
           onChange={(value) => setProductId(value ?? null)}
           options={products.data?.map((product) => ({ value: product.id, label: product.name }))}
           style={{ width: "100%" }}
         />
-        <Input.TextArea aria-label="Question" rows={3} maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Do you deliver to Bole, and how much is it?" />
+        <Input.TextArea aria-label={t("s.agent.question")} rows={3} maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={t("s.agent.questionHint")} />
         <Button type="primary" disabled={!question.trim() || !aiConfigured} loading={state.busy} onClick={ask}>
-          Ask
+          {t("s.agent.ask")}
         </Button>
         {state.error && <Alert type="error" showIcon title={state.error} />}
         {state.reply && (
           <div className="rounded-card bg-forest-tint p-4" aria-live="polite">
             <p className="whitespace-pre-wrap">{state.reply.text}</p>
             <p className={`mt-2 text-sm font-semibold ${state.reply.escalated ? "text-gold" : "text-emerald"}`}>
-              {state.reply.escalated ? `Would be passed to you: ${state.reply.reason}` : "Answered without your help"}
+              {state.reply.escalated ? t("s.agent.wouldAsk", { reason: state.reply.reason ?? "" }) : t("s.agent.alone")}
             </p>
+            <Steps steps={state.reply.steps} />
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+function TelegramPanel() {
+  const { telegramConnected } = useSession();
+  const { message } = App.useApp();
+  const [link, setLink] = useState("");
+  async function connect() {
+    try {
+      setLink((await api.telegramLink()).url);
+    } catch (cause) {
+      void message.error(errorText(cause));
+    }
+  }
+  return (
+    <div className="panel mt-3 flex flex-wrap items-center gap-4 p-4">
+      <Send size={20} className={telegramConnected ? "text-emerald" : "text-gold"} />
+      <div className="flex-1">
+        <p className="font-semibold">{t("s.tg.title")}</p>
+        <p className="text-muted">{t(telegramConnected ? "s.tg.on" : "s.tg.off")}</p>
+        {link && (
+          <a href={link} target="_blank" rel="noreferrer" className="font-semibold break-all text-forest underline underline-offset-4">
+            {link}
+          </a>
+        )}
+      </div>
+      {!link && (
+        <Button type={telegramConnected ? "default" : "primary"} onClick={connect}>
+          {t(telegramConnected ? "s.tg.reconnect" : "s.tg.connect")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Learned() {
+  const { message } = App.useApp();
+  const knowledge = useLoad(api.knowledge, "knowledge", 15_000);
+  async function forget(id: string) {
+    try {
+      await api.forget(id);
+      void message.success(t("s.know.forgotten"));
+    } catch (cause) {
+      void message.error(errorText(cause));
+    }
+    void knowledge.reload();
+  }
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">{t("s.know.title")}</h2>
+      <Loaded from={knowledge}>
+        {(rows) =>
+          rows.length ? (
+            <ul className="mt-2 divide-y divide-line border-y border-line">
+              {rows.map((row) => (
+                <li key={row.id} className="flex items-start gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-muted">{row.question}</p>
+                    <p className="font-semibold">{row.answer}</p>
+                    <p className="text-sm text-muted">
+                      {row.product?.name ?? t("s.know.wholeShop")}
+                      {row.expiresAt && `. ${t("s.know.expires", { when: shortDate(row.expiresAt) })}`}
+                    </p>
+                  </div>
+                  <Button type="text" danger aria-label={t("s.know.forget")} title={t("s.know.forget")} icon={<Trash2 size={17} />} onClick={() => forget(row.id)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-muted">{t("s.know.none")}</p>
+          )
+        }
+      </Loaded>
     </section>
   );
 }
@@ -83,34 +160,37 @@ export default function Agent({ stats }: { stats?: Stats }) {
 
   return (
     <>
-      <PageHeader title="AI Business Agent" text="Answers customers from your catalogue and policies, and passes everything else to you." />
+      <PageHeader title={t("s.nav.agent")} text={t("s.agent.text")} />
       {!aiConfigured && (
         <Alert
           type="warning"
           showIcon
-          title="The AI agent is not connected"
-          description="GEMINI_API_KEY is not set on the server. Customer questions go straight to you."
+          title={t("s.agent.off")}
+          description={t("s.agent.offText")}
           style={{ marginBottom: 20 }}
         />
       )}
       <div className="panel flex flex-wrap items-center gap-4 p-4">
-        <Switch checked={shop.agentEnabled} loading={saving} onChange={toggle} aria-label="Answer customers automatically" />
+        <Switch checked={shop.agentEnabled} loading={saving} onChange={toggle} aria-label={t("s.agent.auto")} />
         <div className="flex-1">
-          <p className="font-semibold">{shop.agentEnabled ? "Answering customers automatically" : "Switched off"}</p>
-          <p className="text-muted">{shop.agentEnabled ? "You can take over any conversation." : "Every question waits for you."}</p>
+          <p className="font-semibold">{t(shop.agentEnabled ? "s.agent.auto" : "s.agent.isOff")}</p>
+          <p className="text-muted">{t(shop.agentEnabled ? "s.agent.autoText" : "s.agent.isOffText")}</p>
         </div>
         {stats && (
           <p className="text-muted">
-            <span className="font-semibold text-ink">{stats.agent.answered}</span> answered, <span className="font-semibold text-ink">{stats.agent.escalated}</span> passed to you
+            {t("s.agent.counts", stats.agent)}
           </p>
         )}
       </div>
 
+      <TelegramPanel />
+      <Learned />
+
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         <section>
-          <h2 className="text-lg font-semibold">What your agent knows</h2>
+          <h2 className="text-lg font-semibold">{t("s.agent.knows")}</h2>
           <p className="text-muted">
-            Your {stats ? plural(stats.products, "listed product") : "listed products"} and these shop details. It asks you about anything missing.
+            {t("s.agent.knowsText")}
           </p>
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {FACTS.map(({ key, label }) => {
@@ -119,25 +199,24 @@ export default function Agent({ stats }: { stats?: Stats }) {
                 <li key={key} className="flex gap-3 py-3">
                   {value ? <Check size={18} className="mt-0.5 shrink-0 text-emerald" /> : <CircleHelp size={18} className="mt-0.5 shrink-0 text-gold" />}
                   <div>
-                    <p className="font-semibold">{label}</p>
-                    <p className={value ? "" : "text-gold"}>{value || "Missing. Customers who ask will wait for you."}</p>
+                    <p className="font-semibold">{t(label)}</p>
+                    <p className={value ? "" : "text-gold"}>{value || t("s.agent.missing")}</p>
                   </div>
                 </li>
               );
             })}
           </ul>
           <a href={href("settings")} className="mt-3 inline-block font-semibold text-forest underline underline-offset-4">
-            Edit shop details
+            {t("s.agent.editDetails")}
           </a>
         </section>
         <TryIt />
       </div>
 
       <section className="mt-8 border-t border-line pt-6">
-        <h2 className="text-lg font-semibold">What it never does</h2>
+        <h2 className="text-lg font-semibold">{t("s.agent.never")}</h2>
         <p className="mt-1 max-w-3xl text-muted">
-          It does not agree to discounts, confirm orders, or promise stock and delivery beyond what you wrote. A reply that contains a price, percentage or
-          delivery time not found in your catalogue or shop details is blocked and the question comes to you.
+          {t("s.agent.neverText")}
         </p>
       </section>
     </>

@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { etb, ORDER_LABELS, plural } from "../../../shared/format";
+import { etb, orderLabel } from "../../../shared/format";
+import { t } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
 import type { Stats } from "../api";
 import { Empty, Loaded, PageHeader, Thumb } from "../ui";
 
 // Checked for colour-vision deficiency and contrast against the #fffdf8 surface.
 const SERIES = [
-  { key: "orders", label: "Order requests", color: "#1f7a55" },
-  { key: "enquiries", label: "New enquiries", color: "#c07a1c" },
+  { key: "orders", label: "s.an.orders", color: "#1f7a55" },
+  { key: "enquiries", label: "s.an.enquiries", color: "#c07a1c" },
 ] as const;
 
 const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -23,17 +24,17 @@ function DailyChart({ daily }: { daily: Stats["daily"] }) {
   return (
     <figure>
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">Requests and enquiries per day</span>
+        <span className="font-semibold">{t("s.an.daily")}</span>
         <span className="flex gap-4 text-sm text-muted">
           {SERIES.map((series) => (
             <span key={series.key} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={{ background: series.color }} /> {series.label}
+              <span className="size-2.5 rounded-sm" style={{ background: series.color }} /> {t(series.label)}
             </span>
           ))}
         </span>
       </figcaption>
       <p className="h-6 text-sm text-muted" aria-hidden="true">
-        {day ? `${shortDate(day.date)}: ${plural(day.orders, "order request")}, ${plural(day.enquiries, "new enquiry", "new enquiries")}` : "Last 14 days"}
+        {day ? `${shortDate(day.date)}: ${t("s.an.orders")} ${day.orders}, ${t("s.an.enquiries")} ${day.enquiries}` : t("s.an.last14")}
       </p>
       <div className="relative mt-3 ml-7 h-48" aria-hidden="true">
         {ticks.map((tick) => (
@@ -64,14 +65,14 @@ function DailyChart({ daily }: { daily: Stats["daily"] }) {
         ))}
       </div>
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer font-semibold text-forest">Show as a table</summary>
+        <summary className="cursor-pointer font-semibold text-forest">{t("s.an.table")}</summary>
         <table className="mt-2 w-full max-w-md text-left">
           <thead className="text-muted">
             <tr>
-              <th className="py-1 font-medium">Day</th>
+              <th className="py-1 font-medium">{t("s.an.day")}</th>
               {SERIES.map((series) => (
                 <th key={series.key} className="py-1 text-right font-medium">
-                  {series.label}
+                  {t(series.label)}
                 </th>
               ))}
             </tr>
@@ -91,15 +92,17 @@ function DailyChart({ daily }: { daily: Stats["daily"] }) {
   );
 }
 
+const STATUSES: OrderStatus[] = ["pending", "under_review", "confirmed", "rejected", "cancelled"];
+
 export default function Analytics({ stats }: { stats: { data?: Stats; error?: string; reload: () => void } }) {
   return (
     <>
-      <PageHeader title="Analytics" text="Counted from your own requests and conversations. Nothing is estimated." />
+      <PageHeader title={t("s.nav.analytics")} text={t("s.an.text")} />
       <Loaded from={stats}>
         {(data) => {
-          const statuses = (Object.keys(ORDER_LABELS) as OrderStatus[]).map((status) => ({ status, count: data.orders[status] ?? 0 }));
+          const statuses = STATUSES.map((status) => ({ status, count: data.orders[status] ?? 0 }));
           const total = statuses.reduce((sum, item) => sum + item.count, 0);
-          if (!total && !data.enquiries) return <Empty title="Nothing to count yet" text="Numbers appear after the first request or enquiry." />;
+          if (!total && !data.enquiries) return <Empty title={t("s.an.nothing")} text={t("s.an.nothingText")} />;
           const replies = data.agent.answered + data.agent.escalated;
           return (
             <div className="space-y-8">
@@ -108,33 +111,33 @@ export default function Analytics({ stats }: { stats: { data?: Stats; error?: st
               </div>
               <div className="grid gap-8 lg:grid-cols-2">
                 <section>
-                  <h2 className="text-lg font-semibold">Order requests by status</h2>
+                  <h2 className="text-lg font-semibold">{t("s.an.byStatus")}</h2>
                   <dl className="mt-2 divide-y divide-line border-y border-line">
                     {statuses.map((item) => (
                       <div key={item.status} className="flex justify-between py-2.5">
-                        <dt>{ORDER_LABELS[item.status]}</dt>
+                        <dt>{orderLabel(item.status)}</dt>
                         <dd className="font-semibold">{item.count}</dd>
                       </div>
                     ))}
                   </dl>
                 </section>
                 <section>
-                  <h2 className="text-lg font-semibold">AI agent replies</h2>
+                  <h2 className="text-lg font-semibold">{t("s.an.replies")}</h2>
                   <dl className="mt-2 divide-y divide-line border-y border-line">
                     <div className="flex justify-between py-2.5">
-                      <dt>Answered alone</dt>
+                      <dt>{t("s.an.alone")}</dt>
                       <dd className="font-semibold">{data.agent.answered}</dd>
                     </div>
                     <div className="flex justify-between py-2.5">
-                      <dt>Passed to you</dt>
+                      <dt>{t("s.an.passed")}</dt>
                       <dd className="font-semibold">{data.agent.escalated}</dd>
                     </div>
                   </dl>
-                  <p className="mt-2 text-muted">{replies ? `${plural(replies, "reply", "replies")} in ${plural(data.enquiries, "conversation")}.` : "The agent has not replied to anyone yet."}</p>
+                  <p className="mt-2 text-muted">{replies ? t("s.an.repliesText", { replies, n: data.enquiries }) : t("s.an.noReplies")}</p>
                 </section>
               </div>
               <section>
-                <h2 className="text-lg font-semibold">Products shoppers ask for most</h2>
+                <h2 className="text-lg font-semibold">{t("s.an.top")}</h2>
                 {data.topProducts.length ? (
                   <ul className="mt-2 divide-y divide-line border-y border-line">
                     {data.topProducts.map((product) => (
@@ -145,14 +148,13 @@ export default function Analytics({ stats }: { stats: { data?: Stats; error?: st
                           <span className="text-muted">{etb(product.priceEtb)}</span>
                         </span>
                         <span className="text-right">
-                          {plural(product.requests, "request")}
-                          <span className="block text-muted">{plural(product.enquiries, "chat")}</span>
+                          {t("s.prod.interestText", { requests: product.requests, chats: product.enquiries })}
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1 text-muted">No listed product has a request or enquiry yet.</p>
+                  <p className="mt-1 text-muted">{t("s.an.noTop")}</p>
                 )}
               </section>
             </div>

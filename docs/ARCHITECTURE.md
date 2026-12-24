@@ -1,0 +1,63 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  shopper([Shopper]) --> mini[Telegram Mini App]
+  owner([Shop owner]) --> dash[Seller dashboard]
+  owner <--> bot[Telegram bot]
+  mini --> api[Express API]
+  dash --> api
+  bot <-->|webhook| api
+  api --> search[Search]
+  api --> agent[Seller agent]
+  agent --> search
+  search --> pg[(PostgreSQL with pgvector)]
+  agent --> pg
+  search --> voyage[Voyage embeddings and reranking]
+  search --> gemini[Gemini]
+  agent --> gemini
+  api --> cloud[Cloudinary photos]
+```
+
+One Node.js server hosts the API, the Mini App at `/` and the dashboard at `/seller/`.
+
+## Search
+
+1. A fast model turns the message into strict JSON: budget, brand, condition, memory, and an English version of the query.
+2. SQL applies the hard conditions. Similarity never decides whether something fits a budget.
+3. Vector search and keyword search each rank the remaining listings, and reciprocal rank fusion merges them.
+4. The reranker scores the top 30, and up to 5 are kept. If none scores high enough, they are labelled as the closest listings.
+5. The model explains the choice. The server rejects product ids it was not given and numbers that are not in the data. Cards show price and specifications from the database.
+
+Without Voyage, search falls back to keywords. If Gemini fails, other Gemini keys and then Groq are tried within a short time limit (`apps/api/src/ai/failover.ts`). If all fail, the shopper gets plain results and a notice.
+
+## Ask the owner once
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant A as Agent
+  participant O as Owner
+  participant K as Saved answers
+  C->>A: Does it come with a charger?
+  A->>K: search_shop_knowledge
+  K-->>A: nothing
+  A->>O: ask_owner, in the owner's language
+  A->>C: I asked the owner and will answer here
+  O->>A: Yes, the original 65W
+  A->>C: The answer, in the customer's language
+  O->>K: Save for next time
+  C->>A: Another customer asks the same
+  A->>K: search_shop_knowledge
+  A->>C: Answered without the owner
+```
+
+The conversation, open questions, pending orders and every agent step are stored in the database, so the agent can stop, wait for a person and continue after a restart.
+
+## Rules enforced in code
+
+- The server sets the shop and the customer. The model cannot choose them.
+- A reply with a price or number that is in no tool result is blocked. After two blocked replies the question goes to the owner.
+- Unknown stock cannot be described as available.
+- An order needs a yes in a later message, and the database allows one open request per customer and product.
+- The agent stays silent while the seller has taken over.

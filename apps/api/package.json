@@ -9,6 +9,10 @@
     "migrate": "prisma migrate deploy",
     "seed": "tsx --env-file=.env prisma/seed.ts",
     "create-seller": "tsx --env-file=.env prisma/createSeller.ts",
+    "embed": "tsx --env-file=.env prisma/backfill.ts",
+    "eval": "tsx --env-file=.env test/retrieval.ts",
+    "eval:agent": "tsx --env-file=.env test/agentLive.ts",
+    "bot:setup": "tsx --env-file=.env prisma/botSetup.ts",
     "sample-images": "tsx --env-file=.env prisma/applySampleImages.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

@@ -9,7 +9,7 @@ import { HttpError, param, parse } from "../http.js";
 import { requireShopper } from "../identity.js";
 import { comparableListings, priceRanges } from "../insights.js";
 import { aiLimit, writeLimit } from "../limits.js";
-import { OPEN_STATUSES } from "../orders.js";
+import { createOrderRequest, OPEN_STATUSES, OrderError, shopperOrder } from "../orders.js";
 
 const id = z.string().min(1).max(64);
 const text = z.string().trim().min(1).max(1000);
@@ -28,17 +28,7 @@ const productQuery = z.object({
     .optional(),
 });
 
-const orderSelect = {
-  id: true,
-  quantity: true,
-  priceEtb: true,
-  message: true,
-  status: true,
-  sellerNote: true,
-  createdAt: true,
-  updatedAt: true,
-  product: { select: { id: true, name: true, imageUrl: true, isSample: true, shop: { select: { id: true, name: true } } } },
-} as const;
+const language = z.enum(["en", "am", "om"]).optional();
 
 const aiUnavailable = (error: unknown): never => {
   if (error instanceof AiError) throw new HttpError(503, "The AI service is unavailable right now. Please try again shortly.");
@@ -114,6 +104,7 @@ export function shopperRoutes(provider: AiProvider | null) {
         message: text,
         history: z.array(z.object({ role: z.enum(["shopper", "assistant"]), text: z.string().max(2000) })).max(12).default([]),
         shownProductIds: z.array(id).max(8).default([]),
+        language,
       }),
       request.body,
     );
@@ -122,18 +113,32 @@ export function shopperRoutes(provider: AiProvider | null) {
 
   router.post("/products/:id/explain", aiLimit, async (request, response) => {
     const product = await listedProduct(param(request, "id"));
-    response.json(await explain(provider, product).catch(aiUnavailable));
+    const input = parse(z.object({ language }), request.body ?? {});
+    response.json(await explain(provider, product, input.language).catch(aiUnavailable));
   });
 
   router.post("/compare", aiLimit, async (request, response) => {
-    const { productIds, need } = parse(
-      z.object({ productIds: z.array(id).min(2).max(3), need: z.string().trim().max(500).nullish() }),
+    const { productIds, need, ...rest } = parse(
+      z.object({ productIds: z.array(id).min(2).max(3), need: z.string().trim().max(500).nullish(), language }),
       request.body,
     );
     const ids = [...new Set(productIds)];
     const products = await findByIds(ids);
     if (ids.length < 2 || products.length !== ids.length) throw new HttpError(404, "Choose two or three listed products");
-    response.json(await compare(provider, products, need || null).catch(aiUnavailable));
+    response.json(await compare(provider, products, need || null, rest.language).catch(aiUnavailable));
+  });
+
+  // The language someone picked. The shop's agent and the bot follow it too.
+  router.get("/me", requireShopper, async (request, response) => {
+    const user = await prisma.telegramUser.findUnique({ where: { id: request.shopper!.id } });
+    response.json({ language: user?.language ?? null });
+  });
+
+  router.put("/me", requireShopper, writeLimit, async (request, response) => {
+    const chosen = parse(z.object({ language: z.enum(["en", "am", "om"]) }), request.body);
+    const { id: shopperId } = request.shopper!;
+    await prisma.telegramUser.upsert({ where: { id: shopperId }, create: { id: shopperId, ...chosen }, update: chosen });
+    response.json(chosen);
   });
 
   // Order requests
@@ -142,7 +147,7 @@ export function shopperRoutes(provider: AiProvider | null) {
     response.json(
       await prisma.orderRequest.findMany({
         where: { telegramUserId: request.shopper!.id },
-        select: orderSelect,
+        select: shopperOrder,
         orderBy: { createdAt: "desc" },
         take: 100,
       }),
@@ -155,27 +160,13 @@ export function shopperRoutes(provider: AiProvider | null) {
       request.body,
     );
     const product = await listedProduct(input.productId);
-    if (product.available === false) throw new HttpError(409, "The seller has marked this product as unavailable");
-
-    const shopper = request.shopper!;
-    const open = await prisma.orderRequest.findFirst({
-      where: { productId: product.id, telegramUserId: shopper.id, status: { in: OPEN_STATUSES } },
-      select: { id: true },
-    });
-    if (open) throw new HttpError(409, "You already have an open request for this product");
-
-    const order = await prisma.orderRequest.create({
-      data: {
-        productId: product.id,
-        telegramUserId: shopper.id,
-        shopperName: shopper.name,
-        quantity: input.quantity,
-        priceEtb: product.priceEtb,
-        message: input.message || null,
-      },
-      select: orderSelect,
-    });
-    response.status(201).json(order);
+    try {
+      const order = await createOrderRequest({ product, shopper: request.shopper!, quantity: input.quantity, message: input.message || null });
+      response.status(201).json(order);
+    } catch (error) {
+      if (error instanceof OrderError) throw new HttpError(409, error.message);
+      throw error;
+    }
   });
 
   router.post("/orders/:id/cancel", requireShopper, async (request, response) => {
@@ -184,7 +175,7 @@ export function shopperRoutes(provider: AiProvider | null) {
       where: { ...where, status: { in: OPEN_STATUSES } },
       data: { status: "cancelled" },
     });
-    const order = await prisma.orderRequest.findFirst({ where, select: orderSelect });
+    const order = await prisma.orderRequest.findFirst({ where, select: shopperOrder });
     if (!order) throw new HttpError(404, "Request not found");
     if (!count) throw new HttpError(409, "The seller has already decided on this request");
     response.json(order);

@@ -1,12 +1,14 @@
 import { MapPin, MessageCircle, Sparkles } from "lucide-react";
-import { useState } from "react";
-import { capitalize, etb, isIllustrative, specEntries, specLabel, specValue } from "../../../shared/format";
+import { useEffect, useState } from "react";
+import { conditionLabel, etb, isIllustrative, shortDate, specLabel, specEntries, specValue, timeAgo } from "../../../shared/format";
+import { t } from "../../../shared/i18n";
 import { api, isPreview, type Explanation, type Product } from "../api";
 import PriceRangeBar from "../components/PriceRangeBar";
 import ProductCard, { CompareToggle } from "../components/ProductCard";
 import RequestSheet from "../components/RequestSheet";
 import { Availability, ErrorNote, Loading, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
 import { useShared } from "../nav";
+import { bindMainButton, hasMainButton } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
 
 function Explain({ productId }: { productId: string }) {
@@ -16,14 +18,14 @@ function Explain({ productId }: { productId: string }) {
     try {
       setState({ result: await api.explain(productId) });
     } catch (cause) {
-      setState({ error: cause instanceof Error ? cause.message : "Could not explain this product" });
+      setState({ error: cause instanceof Error ? cause.message : t("error.generic") });
     }
   };
   if (state.result) {
     return (
       <div className="space-y-2 rounded-card bg-forest-tint p-3.5 text-[15px]">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-forest">
-          <Sparkles size={16} /> AI explanation
+          <Sparkles size={16} /> {t("product.explanation")}
         </p>
         <p className="leading-relaxed">{state.result.summary}</p>
         <dl className="space-y-1.5">
@@ -40,7 +42,7 @@ function Explain({ productId }: { productId: string }) {
   return (
     <div className="space-y-2">
       <button type="button" onClick={run} disabled={state.busy} className="btn-secondary w-full">
-        <Sparkles size={18} /> {state.busy ? "Reading the listing…" : "Explain this in simple words"}
+        <Sparkles size={18} /> {t(state.busy ? "product.explaining" : "product.explain")}
       </button>
       {state.error && <ErrorNote message={state.error} />}
     </div>
@@ -51,32 +53,43 @@ function Prices({ product }: { product: Product }) {
   const { data } = useLoad(() => api.insights(product.id), `insights-${product.id}`);
   const { go } = useShared();
   if (!data) return null;
-  const others = data.listings.filter((listing) => listing.id !== product.id);
-  if (!data.stats && !others.length) return null;
   return (
     <section>
-      <h2 className="text-[17px] font-semibold">Prices for this model</h2>
+      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+        {t("price.title")}
+        {data.confidence === "limited" && <span className="rounded bg-gold-tint px-1.5 py-0.5 text-xs font-semibold text-gold">{t("price.limited")}</span>}
+        {data.stats && data.includesSample && <SampleTag />}
+      </h2>
       {data.stats ? (
         <div className="mt-3">
           <PriceRangeBar {...data.stats} prices={data.listings.map((listing) => listing.priceEtb)} current={product.priceEtb} />
           <p className="mt-3 text-sm text-muted">
-            {data.count} listings in {data.shopCount} {data.shopCount === 1 ? "shop" : "shops"} with the same memory and storage. The middle price is {etb(data.stats.median)}.
-            These are prices shops listed here, not a market valuation, and condition can differ.
+            {t("price.summary", { count: data.count, shops: data.shopCount, median: etb(data.stats.median) })}{" "}
+            {t(data.match === "same_condition" ? "price.sameCondition" : "price.anyCondition")}{" "}
+            {data.oldest && data.newest && t("price.dates", { from: shortDate(data.oldest), to: shortDate(data.newest) })}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {t("price.disclaimer")} {data.includesSample && t("price.sampleNote")}
           </p>
         </div>
       ) : (
-        <p className="mt-1 text-sm text-muted">Fewer than {data.minimumListings} comparable listings, so there is no price range yet.</p>
+        <p className="mt-1 text-sm text-muted">{t("price.none", { n: data.minimumListings })}</p>
       )}
-      {others.length > 0 && (
+      {data.listings.length > 0 && (
         <ul className="mt-2 divide-y divide-line">
-          {others.map((listing) => (
-            <li key={listing.id}>
-              <button type="button" onClick={() => go({ name: "product", id: listing.id })} className="flex min-h-12 w-full items-center justify-between gap-3 text-left">
+          {data.listings.map((listing) => (
+            <li key={listing.id} className="flex min-h-12 items-center gap-3">
+              <button type="button" onClick={() => go({ name: "product", id: listing.id })} className="flex min-h-12 flex-1 items-center justify-between gap-3 text-left">
                 <span>
-                  {listing.shopName} <span className="text-muted">({listing.condition})</span>
+                  {listing.shopName} <span className="text-[13px] text-muted">{conditionLabel(listing.condition)}, {shortDate(listing.updatedAt)}</span>
                 </span>
-                <span className="font-semibold">{etb(listing.priceEtb)}</span>
+                <span className="shrink-0 font-semibold whitespace-nowrap">{etb(listing.priceEtb)}</span>
               </button>
+              {listing.sourceUrl?.startsWith("https://") && (
+                <a href={listing.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-forest underline underline-offset-2">
+                  {t("price.source")}
+                </a>
+              )}
             </li>
           ))}
         </ul>
@@ -91,11 +104,18 @@ export default function ProductDetail({ id }: { id: string }) {
   const all = useLoad(api.products, "products");
   const [requesting, setRequesting] = useState(false);
 
+  const canRequest = canOrder && Boolean(product) && product?.available !== false;
+  const requestLabel = t(product?.available === false ? "stock.no" : "product.request");
+  // Inside Telegram the request uses Telegram's own main button. The open sheet has its own.
+  useEffect(() => {
+    if (product && !requesting) return bindMainButton(requestLabel, canRequest, () => canRequest && setRequesting(true));
+  }, [product, requesting, requestLabel, canRequest]);
+
   if (!product) {
     return (
       <>
-        <TopBar title="Product" />
-        {loading && <Loading label="Loading product" />}
+        <TopBar title={t("product.title")} />
+        {loading && <Loading label={t("product.loading")} />}
         {error && (
           <div className="p-4">
             <ErrorNote message={error} onRetry={reload} />
@@ -120,7 +140,7 @@ export default function ProductDetail({ id }: { id: string }) {
         <div className="relative">
           <ProductImage product={product} className="aspect-[4/3] w-full" />
           {isIllustrative(product.imageUrl) && (
-            <span className="absolute bottom-3 left-3 rounded bg-surface px-2 py-1 text-[13px] font-medium">Illustrative image, not this exact product</span>
+            <span className="absolute bottom-3 left-3 rounded bg-surface px-2 py-1 text-[13px] font-medium">{t("common.illustrative")}</span>
           )}
         </div>
         <div className="space-y-6 px-4 pt-4">
@@ -132,13 +152,14 @@ export default function ProductDetail({ id }: { id: string }) {
             <p className="mt-1 text-2xl font-bold text-forest">{etb(product.priceEtb)}</p>
             <p className="mt-1 flex flex-wrap items-center gap-x-3">
               <Availability available={product.available} />
-              <span className="text-[13px] text-muted">{capitalize(product.condition)}</span>
+              <span className="text-[13px] text-muted">{conditionLabel(product.condition)}</span>
+              {product.updatedAt && <span className="text-[13px] text-muted">{t("product.updated", { when: timeAgo(product.updatedAt) })}</span>}
             </p>
-            {product.available === null && <p className="mt-1 text-sm text-muted">Ask the shop before you travel or make plans.</p>}
+            {product.available === null && <p className="mt-1 text-sm text-muted">{t("product.askFirst")}</p>}
           </section>
 
           <section>
-            <h2 className="text-[17px] font-semibold">Specifications</h2>
+            <h2 className="text-[17px] font-semibold">{t("product.specs")}</h2>
             {specs.length ? (
               <dl className="mt-1 divide-y divide-line">
                 {specs.map(([key, value]) => (
@@ -149,7 +170,7 @@ export default function ProductDetail({ id }: { id: string }) {
                 ))}
               </dl>
             ) : (
-              <p className="mt-1 text-sm text-muted">The shop has not listed any.</p>
+              <p className="mt-1 text-sm text-muted">{t("product.noSpecs")}</p>
             )}
             {product.description && <p className="mt-2 leading-relaxed whitespace-pre-wrap">{product.description}</p>}
             {!isPreview && (
@@ -162,7 +183,7 @@ export default function ProductDetail({ id }: { id: string }) {
           <Prices key={product.id} product={product} />
 
           <section>
-            <h2 className="text-[17px] font-semibold">Sold by {product.shop.name}</h2>
+            <h2 className="text-[17px] font-semibold">{t("product.soldBy", { shop: product.shop.name })}</h2>
             {product.shop.location && (
               <p className="mt-1 flex items-start gap-1.5 text-muted">
                 <MapPin size={16} className="mt-1 shrink-0" /> {product.shop.location}
@@ -174,7 +195,7 @@ export default function ProductDetail({ id }: { id: string }) {
 
           {similar.length > 0 && (
             <section>
-              <h2 className="text-[17px] font-semibold">Alternatives near this price</h2>
+              <h2 className="text-[17px] font-semibold">{t("product.alternatives")}</h2>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 {similar.map((item) => (
                   <ProductCard key={item.id} product={item} />
@@ -186,12 +207,14 @@ export default function ProductDetail({ id }: { id: string }) {
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg gap-2 border-t border-line bg-ivory p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" disabled={!canOrder} onClick={() => go({ name: "ask", product })} className="btn-secondary flex-1">
-          <MessageCircle size={18} /> Ask the shop
+        <button type="button" disabled={!canOrder} onClick={() => go({ name: "ask", product })} className="btn-secondary flex-1 px-2">
+          <MessageCircle size={18} className="shrink-0" /> {t("product.ask")}
         </button>
-        <button type="button" disabled={!canOrder || product.available === false} onClick={() => setRequesting(true)} className="btn-primary flex-1">
-          {product.available === false ? "Unavailable" : "Request product"}
-        </button>
+        {!hasMainButton && (
+          <button type="button" disabled={!canRequest} onClick={() => setRequesting(true)} className="btn-primary flex-1 px-2">
+            {requestLabel}
+          </button>
+        )}
       </div>
       {requesting && <RequestSheet product={product} onClose={() => setRequesting(false)} />}
     </>

@@ -2,36 +2,19 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { AiError, type AiProvider } from "../ai/provider.js";
-import { answerForShop } from "../ai/sellerAgent.js";
+import { runAgent } from "../agent/agent.js";
+import { indexProduct } from "../ai/indexing.js";
 import { deleteImage, isSupportedImage, uploadProductImage, uploadsConfigured } from "../cloudinary.js";
-import { sellerThread } from "../conversations.js";
+import { sellerReplies, sellerThread } from "../conversations.js";
 import { prisma } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
-import { requireSeller, signIn, signOut } from "../identity.js";
+import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
+import { requireSeller, signIn, signOut, startSession } from "../identity.js";
+import { createLinkToken, useLinkToken } from "../links.js";
 import { agentTestLimit, loginLimit } from "../limits.js";
-import { OPEN_STATUSES, SELLER_MOVES } from "../orders.js";
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .transform((value) => value || null);
-
-const productInput = z.object({
-  name: z.string().trim().min(2).max(120),
-  category: z.string().trim().min(2).max(60),
-  brand: optionalText(60),
-  model: optionalText(80),
-  priceEtb: z.number().int().min(1).max(1_000_000_000),
-  condition: z.enum(["new", "used", "refurbished"]),
-  available: z.boolean().nullable(),
-  description: optionalText(2000),
-  specs: z
-    .record(z.string().trim().min(1).max(40), z.union([z.number().min(0).max(1_000_000_000), z.string().trim().min(1).max(120)]))
-    .refine((specs) => Object.keys(specs).length <= 20, "Use at most 20 specifications"),
-});
+import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
+import { createProduct, optionalText, productInput, sellerProduct, updateProduct } from "../products.js";
+import { telegram } from "../telegram/client.js";
 
 const shopInput = z.object({
   name: z.string().trim().min(2).max(80),
@@ -43,37 +26,8 @@ const shopInput = z.object({
   paymentPolicy: optionalText(600),
   returnPolicy: optionalText(600),
   agentEnabled: z.boolean(),
+  ownerLanguage: z.enum(["en", "am", "om"]),
 });
-
-const productSelect = {
-  id: true,
-  name: true,
-  category: true,
-  brand: true,
-  model: true,
-  priceEtb: true,
-  condition: true,
-  specs: true,
-  description: true,
-  imageUrl: true,
-  available: true,
-  isSample: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
-
-const orderSelect = {
-  id: true,
-  shopperName: true,
-  quantity: true,
-  priceEtb: true,
-  message: true,
-  status: true,
-  sellerNote: true,
-  createdAt: true,
-  updatedAt: true,
-  product: { select: { id: true, name: true, imageUrl: true, priceEtb: true, available: true, isSample: true } },
-} as const;
 
 const shopSelect = {
   id: true,
@@ -86,6 +40,7 @@ const shopSelect = {
   paymentPolicy: true,
   returnPolicy: true,
   agentEnabled: true,
+  ownerLanguage: true,
   isSample: true,
 } as const;
 
@@ -103,6 +58,15 @@ export function sellerRoutes(provider: AiProvider | null) {
     response.json({ ok: true });
   });
 
+  router.post("/login-link", loginLimit, async (request, response) => {
+    const { token } = parse(z.object({ token: z.string().min(10).max(100) }), request.body);
+    const shopId = await useLinkToken(token, "login");
+    const seller = shopId ? await prisma.seller.findFirst({ where: { shopId }, orderBy: { createdAt: "asc" } }) : null;
+    if (!seller) throw new HttpError(401, "This link was already used or has expired. Send /login to the bot for a new one.");
+    await startSession(seller.id, response);
+    response.json({ ok: true });
+  });
+
   router.post("/logout", async (request, response) => {
     await signOut(request, response);
     response.json({ ok: true });
@@ -113,10 +77,12 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.use(requireSeller);
 
   router.get("/me", async (request, response) => {
-    const shop = await prisma.shop.findUniqueOrThrow({ where: { id: request.seller!.shopId }, select: shopSelect });
+    const shop = await prisma.shop.findUniqueOrThrow({ where: { id: request.seller!.shopId }, select: { ...shopSelect, ownerTelegramId: true } });
+    const { ownerTelegramId, ...details } = shop;
     response.json({
       email: request.seller!.email,
-      shop,
+      shop: details,
+      telegramConnected: ownerTelegramId !== null,
       aiConfigured: provider !== null,
       uploadsConfigured: uploadsConfigured(),
     });
@@ -125,6 +91,18 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.put("/shop", async (request, response) => {
     const data = parse(shopInput, request.body);
     response.json(await prisma.shop.update({ where: { id: request.seller!.shopId }, data, select: shopSelect }));
+  });
+
+  /** Opens the bot and connects the owner's Telegram account to this shop. */
+  router.post("/telegram-link", async (request, response) => {
+    if (!telegram.client) throw new HttpError(503, "The bot needs BOT_TOKEN on the server");
+    let username: string;
+    try {
+      username = await telegram.client.botUsername();
+    } catch {
+      throw new HttpError(503, "Telegram cannot be reached right now");
+    }
+    response.json({ url: `https://t.me/${username}?start=connect_${await createLinkToken(request.seller!.shopId, "connect")}` });
   });
 
   // Products
@@ -138,7 +116,7 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.get("/products", async (request, response) => {
     const products = await prisma.product.findMany({
       where: { shopId: request.seller!.shopId, archivedAt: null },
-      select: { ...productSelect, _count: { select: { orders: true, conversations: true } } },
+      select: { ...sellerProduct, _count: { select: { orders: true, conversations: true } } },
       orderBy: { updatedAt: "desc" },
     });
     response.json(products.map(({ _count, ...product }) => ({ ...product, requests: _count.orders, enquiries: _count.conversations })));
@@ -146,19 +124,19 @@ export function sellerRoutes(provider: AiProvider | null) {
 
   router.post("/products", async (request, response) => {
     const data = parse(productInput, request.body);
-    const { isSample } = await prisma.shop.findUniqueOrThrow({ where: { id: request.seller!.shopId }, select: { isSample: true } });
-    const product = await prisma.product.create({
-      // A sample shop only has sample listings, whoever adds them.
-      data: { ...data, isSample, shopId: request.seller!.shopId },
-      select: productSelect,
-    });
-    response.status(201).json(product);
+    response.status(201).json(await createProduct(request.seller!.shopId, data));
   });
 
   router.patch("/products/:id", async (request, response) => {
     const data = parse(productInput.partial(), request.body);
     const { id } = await ownProduct(param(request, "id"), request.seller!.shopId);
-    response.json(await prisma.product.update({ where: { id }, data, select: productSelect }));
+    response.json(await updateProduct(id, data));
+  });
+
+  router.post("/products/:id/reindex", async (request, response) => {
+    const { id } = await ownProduct(param(request, "id"), request.seller!.shopId);
+    if ((await indexProduct(id)) === "failed") throw new HttpError(503, "Smart search is not available for this product yet. Try again in a minute.");
+    response.json(await prisma.product.findUniqueOrThrow({ where: { id }, select: sellerProduct }));
   });
 
   // Hidden everywhere, but kept so past requests and enquiries still show what they were about.
@@ -191,7 +169,7 @@ export function sellerRoutes(provider: AiProvider | null) {
       const product = await prisma.product.update({
         where: { id: before.id },
         data: { imageUrl: image.url, imagePublicId: image.publicId },
-        select: productSelect,
+        select: sellerProduct,
       });
       if (before.imagePublicId) await deleteImage(before.imagePublicId);
       response.json(product);
@@ -204,7 +182,7 @@ export function sellerRoutes(provider: AiProvider | null) {
     response.json(
       await prisma.orderRequest.findMany({
         where: { product: { shopId: request.seller!.shopId } },
-        select: orderSelect,
+        select: sellerOrder,
         orderBy: { createdAt: "desc" },
         take: 200,
       }),
@@ -216,16 +194,7 @@ export function sellerRoutes(provider: AiProvider | null) {
       z.object({ status: z.enum(["under_review", "confirmed", "rejected", "cancelled"]), sellerNote: optionalText(500).optional() }),
       request.body,
     );
-    const where = { id: param(request, "id"), product: { shopId: request.seller!.shopId } };
-    // The allowed starting statuses are part of the update, so two simultaneous decisions cannot both win.
-    const { count } = await prisma.orderRequest.updateMany({
-      where: { ...where, status: { in: SELLER_MOVES[input.status] } },
-      data: { status: input.status, ...(input.sellerNote !== undefined ? { sellerNote: input.sellerNote } : {}) },
-    });
-    const order = await prisma.orderRequest.findFirst({ where, select: orderSelect });
-    if (!order) throw new HttpError(404, "Request not found");
-    if (!count) throw new HttpError(409, `This request is already ${order.status.replace("_", " ")}`);
-    response.json(order);
+    response.json(await decideOrder(param(request, "id"), request.seller!.shopId, input.status, input.sellerNote));
   });
 
   // Enquiries
@@ -251,10 +220,7 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.post("/conversations/:id/messages", async (request, response) => {
     const { text } = parse(z.object({ text: z.string().trim().min(1).max(1000) }), request.body);
     const { id } = await ownThread(param(request, "id"), request.seller!.shopId);
-    await prisma.conversation.update({
-      where: { id },
-      data: { status: "seller", escalationReason: null, updatedAt: new Date(), messages: { create: { role: "seller", text } } },
-    });
+    await sellerReplies(id, text);
     response.status(201).json(await ownThread(id, request.seller!.shopId));
   });
 
@@ -265,6 +231,55 @@ export function sellerRoutes(provider: AiProvider | null) {
     response.json(await ownThread(id, request.seller!.shopId));
   });
 
+  // Questions the agent asked. Answering one resumes the agent, unlike a direct reply.
+
+  router.post("/escalations/:id/answer", async (request, response) => {
+    const { text } = parse(z.object({ text: z.string().trim().min(1).max(1000) }), request.body);
+    const id = param(request, "id");
+    await answerEscalation(provider, id, request.seller!.shopId, text);
+    const { conversationId } = await prisma.escalation.findUniqueOrThrow({ where: { id }, select: { conversationId: true } });
+    response.json(await ownThread(conversationId, request.seller!.shopId));
+  });
+
+  router.post("/escalations/:id/save", async (request, response) => {
+    const { save } = parse(z.object({ save: z.boolean() }), request.body);
+    const id = param(request, "id");
+    if (save) response.json({ result: await saveAnswer(provider, id, request.seller!.shopId) });
+    else {
+      await skipSaving(id, request.seller!.shopId);
+      response.json({ result: "skipped" });
+    }
+  });
+
+  router.get("/knowledge", async (request, response) => {
+    response.json(
+      await prisma.knowledge.findMany({
+        where: { shopId: request.seller!.shopId, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        select: { id: true, question: true, answer: true, kind: true, expiresAt: true, createdAt: true, product: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+    );
+  });
+
+  router.delete("/knowledge/:id", async (request, response) => {
+    const { count } = await prisma.knowledge.deleteMany({ where: { id: param(request, "id"), shopId: request.seller!.shopId } });
+    if (!count) throw new HttpError(404, "Answer not found");
+    response.status(204).end();
+  });
+
+  /** What shoppers looked for across Gebeya AI this week without a good match. No shopper is identified. */
+  router.get("/demand", async (_request, response) => {
+    const rows = await prisma.searchLog.groupBy({
+      by: ["wanted"],
+      where: { resultCount: 0, wanted: { not: null }, createdAt: { gt: new Date(Date.now() - 7 * 86_400_000) } },
+      _count: true,
+      orderBy: { _count: { wanted: "desc" } },
+      take: 8,
+    });
+    response.json(rows.map((row) => ({ wanted: row.wanted, searches: row._count })));
+  });
+
   // AI agent
 
   /** Lets the seller try the agent. Nothing is stored and no customer sees it. */
@@ -272,10 +287,11 @@ export function sellerRoutes(provider: AiProvider | null) {
     const input = parse(z.object({ question: z.string().trim().min(1).max(1000), productId: z.string().max(64).nullish() }), request.body);
     const shop = await prisma.shop.findUniqueOrThrow({ where: { id: request.seller!.shopId } });
     try {
-      response.json(await answerForShop(provider, { shop, productId: input.productId ?? null, history: [], question: input.question }));
+      const result = await runAgent(provider, { shop, productId: input.productId ?? null, history: [], question: input.question });
+      response.json({ text: result.text, escalated: Boolean(result.escalation), reason: result.escalation?.reason ?? null, steps: result.steps });
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
-      throw new HttpError(503, provider ? "The AI service is unavailable right now" : "The AI agent needs GEMINI_API_KEY on the server");
+      throw new HttpError(503, provider ? "The AI service is unavailable right now" : "The AI agent needs an AI key on the server");
     }
   });
 

@@ -7,6 +7,7 @@ import type { AiProvider } from "./ai/provider.js";
 import { verifyInitData } from "./auth.js";
 import { prisma } from "./db.js";
 import { env } from "./env.js";
+import { handleUpdate, secretMatches } from "./telegram/bot.js";
 import { errorHandler, HttpError } from "./http.js";
 import { sellerRoutes } from "./routes/seller.js";
 import { shopperRoutes } from "./routes/shopper.js";
@@ -42,6 +43,13 @@ export function createApp(provider: AiProvider | null) {
     const user = parsed.success ? verifyInitData(parsed.data.initData, env.botToken) : null;
     if (!user) throw new HttpError(401, "Invalid Telegram init data");
     response.json({ id: user.id, first_name: user.first_name });
+  });
+
+  app.post("/api/telegram/webhook", (request, response) => {
+    if (!env.botToken || !secretMatches(request.get("x-telegram-bot-api-secret-token"))) throw new HttpError(401, "Unauthorized");
+    // Answered first: an agent run can take longer than Telegram waits before sending the update again.
+    response.json({ ok: true });
+    handleUpdate(provider, request.body).catch((error: unknown) => console.error("Telegram update failed:", (error as Error).message));
   });
 
   app.use("/api/seller", sellerRoutes(provider));

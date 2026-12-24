@@ -9,22 +9,28 @@ datasource db {
 }
 
 model Shop {
-  id             String         @id @default(cuid())
-  name           String
-  location       String?
-  description    String?
-  phone          String?
-  openingHours   String?
+  id              String         @id @default(cuid())
+  name            String
+  location        String?
+  description     String?
+  phone           String?
+  openingHours    String?
   // Free-text policies. The AI business agent may only state what is written here.
-  deliveryPolicy String?
-  paymentPolicy  String?
-  returnPolicy   String?
-  agentEnabled   Boolean        @default(true)
-  isSample       Boolean        @default(false)
-  createdAt      DateTime       @default(now())
-  products       Product[]
-  sellers        Seller[]
-  conversations  Conversation[]
+  deliveryPolicy  String?
+  paymentPolicy   String?
+  returnPolicy    String?
+  agentEnabled    Boolean        @default(true)
+  // The owner's Telegram chat, set when they open the bot's connect link.
+  ownerTelegramId String?        @unique
+  ownerLanguage   String         @default("en") // en | am | om
+  isSample        Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  products        Product[]
+  sellers         Seller[]
+  knowledge       Knowledge[]
+  linkTokens      LinkToken[]
+  drafts          ListingDraft[]
+  conversations   Conversation[]
 }
 
 model Seller {
@@ -47,27 +53,35 @@ model SellerSession {
 }
 
 model Product {
-  id            String         @id @default(cuid())
-  shopId        String
-  shop          Shop           @relation(fields: [shopId], references: [id])
-  name          String
-  category      String
-  brand         String?
-  model         String?
-  priceEtb      Int
-  condition     String
-  specs         Json           @default("{}")
-  description   String?
-  imageUrl      String? // Cloudinary URL or illustrative sample image URL
-  imagePublicId String? // Cloudinary id, needed to delete a replaced image
-  available     Boolean? // null means the seller has not confirmed stock
-  sourceUrl     String?
-  isSample      Boolean        @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  archivedAt    DateTime? // set on delete, so past orders keep their product
-  orders        OrderRequest[]
-  conversations Conversation[]
+  id              String                       @id @default(cuid())
+  shopId          String
+  shop            Shop                         @relation(fields: [shopId], references: [id])
+  name            String
+  category        String
+  brand           String?
+  model           String?
+  priceEtb        Int
+  condition       String
+  specs           Json                         @default("{}")
+  description     String?
+  imageUrl        String? // Cloudinary URL or illustrative sample image URL
+  imagePublicId   String? // Cloudinary id, needed to delete a replaced image
+  available       Boolean? // null means the seller has not confirmed stock
+  sourceUrl       String?
+  isSample        Boolean                      @default(false)
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+  archivedAt      DateTime? // set on delete, so past orders keep their product
+  // Semantic search. `searchText` is what gets embedded; the hash tells whether it changed.
+  searchText      String                       @default("")
+  embedding       Unsupported("vector(1024)")?
+  embeddingModel  String?
+  contentHash     String?
+  embeddingStatus String                       @default("pending") // pending | ready | failed
+  orders          OrderRequest[]
+  conversations   Conversation[]
+  knowledge       Knowledge[]
+  escalations     Escalation[]
 
   @@index([shopId, archivedAt])
   @@index([category, priceEtb])
@@ -93,18 +107,22 @@ model OrderRequest {
 }
 
 model Conversation {
-  id               String    @id @default(cuid())
+  id               String       @id @default(cuid())
   shopId           String
-  shop             Shop      @relation(fields: [shopId], references: [id])
+  shop             Shop         @relation(fields: [shopId], references: [id])
   productId        String
-  product          Product   @relation(fields: [productId], references: [id])
+  product          Product      @relation(fields: [productId], references: [id])
   telegramUserId   String
   shopperName      String?
-  status           String    @default("ai") // ai | needs_seller | seller
+  status           String       @default("ai") // ai | needs_seller | seller
   escalationReason String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @default(now()) @updatedAt
+  summary          String? // the agent's own memory of the conversation
+  pendingOrder     Json? // what the agent asked the shopper to confirm
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now()) @updatedAt
   messages         Message[]
+  runs             AgentRun[]
+  escalations      Escalation[]
 
   @@unique([productId, telegramUserId])
   @@index([shopId, updatedAt])
@@ -121,4 +139,103 @@ model Message {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+// What the shop's agent did for one message: tools called, evidence, outcome.
+model AgentRun {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  steps          Json
+  outcome        String // replied | asked_owner | failed
+  latencyMs      Int
+  tokens         Int
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// A question only the owner can answer.
+model Escalation {
+  id                String       @id @default(cuid())
+  conversationId    String
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  productId         String?
+  product           Product?     @relation(fields: [productId], references: [id])
+  question          String // in the owner's language
+  customerText      String // exactly what the customer wrote
+  reason            String?
+  status            String       @default("open") // open | answered | closed
+  sellerAnswer      String?
+  telegramMessageId Int?
+  saveState         String       @default("none") // none | offered | saved | skipped
+  createdAt         DateTime     @default(now())
+  answeredAt        DateTime?
+
+  @@index([conversationId, status])
+  @@index([telegramMessageId])
+}
+
+// Answers the owner chose to reuse. A null product means it holds for the whole shop.
+model Knowledge {
+  id              String                       @id @default(cuid())
+  shopId          String
+  shop            Shop                         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId       String?
+  product         Product?                     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  question        String
+  answer          String
+  kind            String                       @default("fact") // fact | stock
+  expiresAt       DateTime? // stock answers go stale
+  embedding       Unsupported("vector(1024)")?
+  embeddingStatus String                       @default("pending")
+  createdAt       DateTime                     @default(now())
+
+  @@index([shopId, productId])
+}
+
+// Short-lived, single-use links: connecting Telegram, and signing in from Telegram.
+model LinkToken {
+  tokenHash String   @id
+  shopId    String
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  purpose   String // connect | login
+  expiresAt DateTime
+}
+
+// A listing read from a photo, waiting for the seller to confirm it.
+model ListingDraft {
+  id                String   @id @default(cuid())
+  shopId            String
+  shop              Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  data              Json
+  caption           String   @default("")
+  photoFileId       String
+  status            String   @default("open") // open | published | cancelled
+  telegramMessageId Int?
+  createdAt         DateTime @default(now())
+}
+
+model TelegramUser {
+  id        String   @id
+  language  String? // only set when the person chose it
+  updatedAt DateTime @updatedAt
+}
+
+// Telegram repeats updates it thinks were missed. Each id is handled once.
+model TelegramUpdate {
+  id        BigInt   @id
+  createdAt DateTime @default(now())
+}
+
+// No shopper id is stored, so demand can be shown to shops without exposing anyone.
+model SearchLog {
+  id          String   @id @default(cuid())
+  query       String
+  wanted      String? // short English label of what was wanted
+  category    String?
+  resultCount Int
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
 }

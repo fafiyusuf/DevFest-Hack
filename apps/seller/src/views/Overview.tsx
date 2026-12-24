@@ -1,17 +1,18 @@
 import { ArrowRight } from "lucide-react";
 import { etb, timeAgo } from "../../../shared/format";
+import { t } from "../../../shared/i18n";
 import { useLoad } from "../../../shared/useLoad";
 import { api, type Order, type Stats, type Thread } from "../api";
 import { href, useSession, type Page } from "../nav";
 import { Empty, Loaded, OrderTag, PageHeader, ThreadTag, Thumb } from "../ui";
 
-function Todo({ page, count, one, many }: { page: Page; count: number; one: string; many: string }) {
+function Todo({ page, count, label }: { page: Page; count: number; label: string }) {
   if (!count) return null;
   return (
     <li>
       <a href={href(page)} className="flex min-h-13 items-center gap-3 px-4 hover:bg-ivory">
         <span className="min-w-7 text-xl font-bold text-forest">{count}</span>
-        <span className="flex-1">{count === 1 ? one : many}</span>
+        <span className="flex-1">{label}</span>
         <ArrowRight size={18} className="text-muted" />
       </a>
     </li>
@@ -27,7 +28,7 @@ function recentActivity(orders: Order[], threads: Thread[]): Event[] {
       time: order.createdAt,
       link: href("orders"),
       product: order.product,
-      text: `${order.shopperName ?? "A shopper"} requested ${order.quantity}${order.priceEtb === null ? "" : ` at ${etb(order.priceEtb)} each`}`,
+      text: `${t("s.over.requested", { name: order.shopperName ?? t("s.shopper"), n: order.quantity })}${order.priceEtb === null ? "" : ` × ${etb(order.priceEtb)}`}`,
       tag: <OrderTag status={order.status} />,
     })),
     ...threads.map((thread) => ({
@@ -35,7 +36,7 @@ function recentActivity(orders: Order[], threads: Thread[]): Event[] {
       time: thread.updatedAt,
       link: href("enquiries", thread.id),
       product: thread.product,
-      text: `${thread.shopperName ?? "A shopper"}: ${thread.messages.findLast((message) => message.role === "shopper")?.text ?? ""}`,
+      text: `${thread.shopperName ?? t("s.shopper")}: ${thread.messages.findLast((message) => message.role === "shopper")?.text ?? ""}`,
       tag: <ThreadTag status={thread.status} />,
     })),
   ]
@@ -53,47 +54,71 @@ function Figure({ label, value, note }: { label: string; value: number; note?: s
   );
 }
 
+/** Real searches that found nothing good. Hidden until there is something to show. */
+function Demand() {
+  const { data } = useLoad(api.demand, "demand");
+  if (!data) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">{t("s.demand.title")}</h2>
+      <p className="text-muted">{t("s.demand.text")}</p>
+      {data.length ? (
+        <ul className="mt-2 divide-y divide-line border-y border-line">
+          {data.map((row) => (
+            <li key={row.wanted} className="flex justify-between gap-3 py-2.5">
+              <span className="font-semibold">{row.wanted}</span>
+              <span className="text-muted">{t("s.demand.count", { n: row.searches })}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2">{t("s.demand.none")}</p>
+      )}
+    </section>
+  );
+}
+
 export default function Overview({ stats }: { stats: { data?: Stats; error?: string; reload: () => void } }) {
   const { shop } = useSession();
   const orders = useLoad(api.orders, "orders", 10_000);
   const threads = useLoad(api.threads, "threads", 10_000);
   return (
     <>
-      <PageHeader title={shop.name} text="What needs you now, and what happened recently." />
+      <PageHeader title={shop.name} text={t("s.over.text")} />
       <Loaded from={stats}>
         {(data) => {
           const waiting = data.openOrders + data.needsSeller + data.stock.unconfirmed;
           return (
             <>
-              <section className="panel overflow-hidden" aria-label="Needs your attention">
+              <section className="panel overflow-hidden" aria-label={t("s.over.attention")}>
                 {waiting ? (
                   <ul className="divide-y divide-line">
-                    <Todo page="orders" count={data.openOrders} one="order request is waiting for your decision" many="order requests are waiting for your decision" />
-                    <Todo page="enquiries" count={data.needsSeller} one="customer question needs your answer" many="customer questions need your answer" />
-                    <Todo page="products" count={data.stock.unconfirmed} one="listing has unconfirmed stock" many="listings have unconfirmed stock" />
+                    <Todo page="orders" count={data.openOrders} label={t("s.over.orders")} />
+                    <Todo page="enquiries" count={data.needsSeller} label={t("s.over.questions")} />
+                    <Todo page="products" count={data.stock.unconfirmed} label={t("s.over.stock")} />
                   </ul>
                 ) : (
-                  <p className="px-4 py-4">Nothing is waiting for you.</p>
+                  <p className="px-4 py-4">{t("s.over.nothing")}</p>
                 )}
               </section>
               <dl className="mt-6 grid grid-cols-2 divide-line border-y border-line max-lg:gap-y-2 lg:grid-cols-4 lg:divide-x">
-                <Figure label="Products listed" value={data.products} note={`${data.stock.available} confirmed in stock`} />
-                <Figure label="Confirmed requests" value={data.orders.confirmed ?? 0} />
-                <Figure label="Customer conversations" value={data.enquiries} />
-                <Figure label="AI agent answers" value={data.agent.answered} note={`${data.agent.escalated} passed to you`} />
+                <Figure label={t("s.over.listed")} value={data.products} note={t("s.over.inStock", { n: data.stock.available })} />
+                <Figure label={t("s.over.confirmed")} value={data.orders.confirmed ?? 0} />
+                <Figure label={t("s.over.conversations")} value={data.enquiries} />
+                <Figure label={t("s.over.answers")} value={data.agent.answered} note={t("s.over.passed", { n: data.agent.escalated })} />
               </dl>
             </>
           );
         }}
       </Loaded>
       <section className="mt-8">
-        <h2 className="mb-2 text-lg font-semibold">Recent activity</h2>
+        <h2 className="mb-2 text-lg font-semibold">{t("s.over.recent")}</h2>
         <Loaded from={orders}>
           {(orderRows) => (
             <Loaded from={threads}>
               {(threadRows) => {
                 const events = recentActivity(orderRows, threadRows);
-                if (!events.length) return <Empty title="No activity yet" text="Requests and questions from shoppers will show up here." />;
+                if (!events.length) return <Empty title={t("s.over.none")} text={t("s.over.noneText")} />;
                 return (
                   <ul className="divide-y divide-line border-t border-line">
                     {events.map((event) => (
@@ -118,6 +143,7 @@ export default function Overview({ stats }: { stats: { data?: Stats; error?: str
           )}
         </Loaded>
       </section>
+      <Demand />
     </>
   );
 }

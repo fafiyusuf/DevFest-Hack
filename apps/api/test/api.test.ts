@@ -6,10 +6,26 @@ import type { AiProvider } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { hashPassword } from "../src/identity.js";
+import { search } from "../src/ai/voyage.js";
+import { telegram, type SendOptions } from "../src/telegram/client.js";
 
 if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a throwaway database to run the API tests");
 
 const generateJson = vi.fn<AiProvider["generateJson"]>();
+const chat = vi.fn<AiProvider["chat"]>();
+const sent: { chatId: string; text: string; options?: SendOptions; id: number }[] = [];
+
+/** Queues the agent's next steps: a string is a reply, an array is tool calls. */
+type AgentStep = string | [name: string, args: Record<string, unknown>][];
+const agentSteps = (...steps: AgentStep[]) =>
+  steps.forEach((step) =>
+    chat.mockResolvedValueOnce({
+      content: { role: "model", parts: [{ text: "step", thoughtSignature: "signature" }] },
+      text: "Loose text that must never be sent",
+      calls: typeof step === "string" ? [{ name: "send_reply", args: { text: step } }] : step.map(([name, args]) => ({ name, args })),
+      tokens: 10,
+    }),
+  );
 const aiAnswers = (...answers: object[]) => answers.forEach((answer) => generateJson.mockResolvedValueOnce(JSON.stringify(answer)));
 
 let server: Server;
@@ -58,10 +74,19 @@ let sellerB: string;
 
 beforeAll(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  server = createApp({ generateJson }).listen(0);
+  telegram.client = {
+    send: async (chatId, text, options) => {
+      sent.push({ chatId: String(chatId), text, options, id: sent.length + 1 });
+      return { message_id: sent.length };
+    },
+    call: async () => true as never,
+    botUsername: async () => "test_bot",
+    download: async () => Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  };
+  server = createApp({ generateJson, chat }).listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 
-  await prisma.$executeRaw`TRUNCATE "Shop", "Seller", "SellerSession", "Product", "OrderRequest", "Conversation", "Message" CASCADE`;
+  await prisma.$executeRaw`TRUNCATE "Shop", "Seller", "SellerSession", "Product", "OrderRequest", "Conversation", "Message", "Knowledge", "TelegramUpdate", "TelegramUser", "SearchLog", "LinkToken", "ListingDraft" CASCADE`;
   const passwordHash = await hashPassword("correct horse");
   const makeShop = (name: string, email: string, deliveryPolicy: string | null) =>
     prisma.shop.create({ data: { name, deliveryPolicy, sellers: { create: { email, passwordHash } } } });
@@ -79,6 +104,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   generateJson.mockReset();
+  chat.mockReset();
+  sent.length = 0;
+  search.models = null;
+  await prisma.knowledge.deleteMany();
+  await prisma.telegramUser.deleteMany();
   await prisma.orderRequest.deleteMany();
   await prisma.conversation.deleteMany();
 });
@@ -96,14 +126,19 @@ describe("catalogue", () => {
   });
 
   it("only gives statistics for enough comparable listings", async () => {
-    expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 3, shopCount: 2, stats: { lowest: 45000, highest: 52000, median: 47000 } });
+    // The product itself is not evidence for its own price, so two others are not enough.
+    expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 2, confidence: "none", stats: null });
+    const extra = await Promise.all([49000, 49000, 50000].map((priceEtb) => prisma.product.create({ data: { shopId: shopB, name: "Latitude", brand: "dell", model: "Latitude", category: "Laptop", priceEtb, condition: "used", available: true, specs: { ramGb: 16 } } })));
+    // The repeated 49,000 offer from the same shop counts once.
+    expect((await call(`/products/${laptop}/insights`)).body).toMatchObject({ count: 4, shopCount: 1, confidence: "limited", match: "same_condition", stats: { lowest: 47000, highest: 52000, median: 49500 } });
+    await prisma.product.deleteMany({ where: { id: { in: extra.map((row) => row.id) } } });
     expect((await call(`/products/${soldOut}/insights`)).body.stats).toBeNull();
     expect((await call("/price-ranges")).body).toMatchObject([{ productId: laptop, count: 3, lowest: 45000, highest: 52000 }]);
   });
 });
 
 describe("shopping assistant", () => {
-  const needs = { category: "Laptop", unlistedProduct: null, brand: null, minPriceEtb: null, maxPriceEtb: 50000, minRamGb: null, minStorageGb: null, condition: null, keywords: [] };
+  const needs = { category: "Laptop", unlistedProduct: null, brand: null, minPriceEtb: null, maxPriceEtb: 50000, minRamGb: null, minStorageGb: null, condition: null, keywords: [], cheapestFirst: false, queryEnglish: "laptop" };
 
   it("gives the model only available, in-budget listings and returns its picks", async () => {
     aiAnswers(needs, { reply: "This one is 45,000 ETB.", recommendations: [{ productId: laptop, reason: "Fits your budget.", tradeOff: null }], followUps: [] });
@@ -162,7 +197,8 @@ describe("order requests", () => {
   it("refuses unavailable products, bad quantities and duplicates", async () => {
     expect((await request(hana, soldOut)).status).toBe(409);
     expect((await call("/orders", { as: hana, body: { productId: laptop, quantity: 0 } })).status).toBe(400);
-    await request(hana);
+    // A double tap: both requests arrive together.
+    expect((await Promise.all([request(hana), request(hana)])).map((item) => item.status).sort()).toEqual([201, 409]);
     expect((await request(hana)).status).toBe(409);
     expect((await request(dawit)).status).toBe(201);
   });
@@ -175,60 +211,281 @@ describe("order requests", () => {
   });
 });
 
-describe("enquiries and the seller agent", () => {
-  const ask = (text: string, as = hana) => call("/conversations", { as, body: { productId: laptop, text } });
+const ask = (text: string, as = hana, productId = laptop) => call("/conversations", { as, body: { productId, text } });
+const latest = (thread: { messages: { role: string; text: string }[] }) => thread.messages.at(-1)!;
+const toolResults = (turn: number) => JSON.stringify(chat.mock.calls[turn][0].contents);
 
-  it("answers from the shop's own data", async () => {
-    aiAnswers({ answer: "Delivery costs 200 ETB.", needsSeller: false, reason: null });
+describe("the seller agent", () => {
+  it("answers from shop data and records what it did", async () => {
+    agentSteps([["get_product", { product_id: laptop }]], "Delivery costs 200 ETB.");
     const { body } = await ask("How much is delivery?");
     expect(body).toMatchObject({ status: "ai", messages: [{ role: "shopper" }, { role: "agent", text: "Delivery costs 200 ETB.", escalated: false }] });
-    expect(generateJson.mock.calls[0][0].input).not.toContain(otherShopLaptop);
+    const [thread] = (await call("/seller/conversations", { cookie: sellerA })).body;
+    expect(thread.runs[0]).toMatchObject({ outcome: "replied", tokens: 20, steps: [{ type: "tool", tool: "get_product" }, { type: "decision" }] });
+    // The model's own turn goes back unchanged, with its thought signature.
+    expect(toolResults(1)).toContain("signature");
   });
 
-  it("escalates, lets the seller take over, and hands back", async () => {
-    aiAnswers({ answer: "The seller needs to confirm a discount.", needsSeller: true, reason: "Discount request" });
-    const { body } = await ask("Any discount?");
+  it("cannot read another shop's products, whatever the model asks for", async () => {
+    agentSteps([["get_product", { product_id: otherShopLaptop }], ["compare_products", { product_ids: [laptop, otherShopLaptop] }]], [["search_catalog", { query: "laptop" }]], "Hello.");
+    await ask("What do other shops have?");
+    expect(toolResults(2)).not.toContain("47000");
+    expect(toolResults(2)).toContain("No such product in this shop");
+  });
+
+  it("asks the owner once, resumes, and then answers the next customer alone", async () => {
+    await prisma.shop.update({ where: { id: shopA }, data: { ownerTelegramId: "500" } });
+    agentSteps([["search_shop_knowledge", { query: "charger" }]], [["ask_owner", { question: "Charger included?", product_id: laptop, reason: "Not in the listing" }]], "I have asked the owner.");
+    const { body } = await ask("ከቻርጀር ጋር ነው?");
     expect(body.status).toBe("needs_seller");
-    expect(body.escalationReason).toBeUndefined();
-    const path = `/seller/conversations/${body.id}`;
-    expect((await call("/seller/conversations", { cookie: sellerA })).body).toMatchObject([{ status: "needs_seller", escalationReason: "Discount request" }]);
+    expect(sent[0]).toMatchObject({ chatId: "500", options: { forceReply: true } });
+    expect(sent[0].text).toContain("Charger included?");
+    expect(sent[0].text).toContain("ከቻርጀር ጋር ነው?");
 
-    await call(`${path}/messages`, { cookie: sellerA, body: { text: "No discount today." } });
-    generateJson.mockClear();
-    const next = await call(`/conversations/${body.id}/messages`, { as: hana, body: { text: "OK, thanks" } });
-    expect(next.body.status).toBe("seller");
-    expect(generateJson).not.toHaveBeenCalled();
-    expect(next.body.messages.map((message: { role: string }) => message.role)).toEqual(["shopper", "agent", "seller", "shopper"]);
+    // The owner replies on Telegram. Telegram delivers the same update twice.
+    agentSteps("አዎ፣ ከ65W ቻርጀር ጋር ነው።");
+    const update = { update_id: 1, message: { message_id: 90, from: { id: 500, first_name: "Owner" }, chat: { id: 500, type: "private" }, text: "Yes, with a 65W charger", reply_to_message: { message_id: sent[0].id } } };
+    const headers = { "X-Telegram-Bot-Api-Secret-Token": "hook-secret" };
+    await call("/telegram/webhook", { body: update, headers });
+    await call("/telegram/webhook", { body: update, headers });
+    await vi.waitFor(() => expect(sent.some((item) => item.options?.buttons?.[0][0].callback_data?.startsWith("save:"))).toBe(true));
+    const after = (await call(`/conversations/${body.id}`, { as: hana })).body;
+    expect(after.status).toBe("ai");
+    expect(after.messages.map((message: { role: string }) => message.role)).toEqual(["shopper", "agent", "agent"]);
+    expect(latest(after).text).toContain("65W");
+    // The shopper is told too.
+    await vi.waitFor(() => expect(sent.some((item) => item.chatId === "7")).toBe(true));
 
-    await call(path, { cookie: sellerA, method: "PATCH", body: { status: "ai" } });
-    aiAnswers({ answer: "Happy to help.", needsSeller: false, reason: null });
-    expect((await call(`/conversations/${body.id}/messages`, { as: hana, body: { text: "Hello again" } })).body.status).toBe("ai");
+    aiAnswers({ kind: "fact", scope: "product" });
+    const save = sent.find((item) => item.options?.buttons?.[0][0].callback_data?.startsWith("save:"))!.options!.buttons![0][0].callback_data;
+    await call("/telegram/webhook", { headers, body: { update_id: 2, callback_query: { id: "x", from: { id: 500, first_name: "Owner" }, data: save } } });
+    await vi.waitFor(async () => expect(await prisma.knowledge.count()).toBe(1));
+
+    chat.mockClear();
+    sent.length = 0;
+    agentSteps([["search_shop_knowledge", { query: "charger", product_id: laptop }]], "Yes, with a 65W charger.");
+    const second = await ask("Does it come with a charger?", dawit);
+    expect(second.body.status).toBe("ai");
+    expect(toolResults(1)).toContain("Yes, with a 65W charger");
+    expect(sent.filter((item) => item.chatId === "500")).toEqual([]);
+    await prisma.shop.update({ where: { id: shopA }, data: { ownerTelegramId: null } });
   });
 
-  it("passes the question to the seller when the model fails or invents a price", async () => {
-    aiAnswers({ answer: "Yes, 30,000 ETB is fine.", needsSeller: false, reason: null }, { answer: "Sure, 30k works.", needsSeller: false, reason: null });
+  it("does not use an answer about one product for another", async () => {
+    await prisma.knowledge.create({ data: { shopId: shopA, productId: soldOut, question: "Charger?", answer: "SECRET-OTHER" } });
+    await prisma.knowledge.create({ data: { shopId: shopB, question: "Charger?", answer: "SECRET-SHOP-B" } });
+    await prisma.knowledge.create({ data: { shopId: shopA, productId: laptop, question: "In stock?", answer: "SECRET-EXPIRED", kind: "stock", expiresAt: new Date(Date.now() - 1000) } });
+    agentSteps([["search_shop_knowledge", { query: "charger", product_id: laptop }]], "Hello.");
+    await ask("Charger?");
+    expect(toolResults(1)).not.toContain("SECRET");
+  });
+
+  it("never saves a price, and lets stock answers expire", async () => {
+    const answer = async (question: string, reply: string) => {
+      agentSteps([["ask_owner", { question, product_id: laptop, reason: "Owner decides" }]], "I have asked the owner.");
+      const { body } = await ask(question);
+      const [thread] = (await call("/seller/conversations", { cookie: sellerA })).body;
+      const id = thread.escalations[0].id;
+      agentSteps("The owner answered.");
+      await call(`/seller/escalations/${id}/answer`, { cookie: sellerA, body: { text: reply } });
+      return { id, thread: body.id };
+    };
+    const price = await answer("Any discount?", "OK, 43000 last price");
+    expect((await call(`/seller/escalations/${price.id}/save`, { cookie: sellerA, body: { save: true } })).body.result).toBe("price");
+    expect(await prisma.knowledge.count()).toBe(0);
+    const stock = await answer("Is it there today?", "Yes, two left");
+    aiAnswers({ kind: "stock", scope: "product" });
+    expect((await call(`/seller/escalations/${stock.id}/save`, { cookie: sellerA, body: { save: true } })).body.result).toBe("saved");
+    const row = await prisma.knowledge.findFirstOrThrow();
+    expect(row.expiresAt!.getTime()).toBeLessThan(Date.now() + 25 * 60 * 60 * 1000);
+    expect((await call(`/seller/escalations/${stock.id}/answer`, { cookie: sellerB, body: { text: "Hi" } })).status).toBe(404);
+    expect((await call(`/seller/knowledge/${row.id}`, { cookie: sellerB, method: "DELETE" })).status).toBe(404);
+  });
+
+  it("writes to the owner in the owner's language", async () => {
+    agentSteps(
+      [["ask_owner", { question: "Laaptooppiin kun chaarjarii waliin dhufaa?", product_id: laptop, reason: "Hin beekamu" }]],
+      [["ask_owner", { question: "Does it come with a charger?", product_id: laptop, reason: "Not in the listing" }]],
+      "Abbaa suuqii gaafadheera.",
+    );
+    expect((await ask("Chaarjarii waliin dhufaa?")).body.status).toBe("needs_seller");
+    expect(await prisma.escalation.findMany()).toMatchObject([{ question: "Does it come with a charger?" }]);
+  });
+
+  it("blocks a claim that unconfirmed stock is available", async () => {
+    aiAnswers({ claims: true }, { claims: true });
+    agentSteps("Yes, it is available now.", "It is in stock.");
+    const { body } = await ask("Is it available?", hana, otherShopLaptop);
+    expect(body.status).toBe("needs_seller");
+    expect(JSON.stringify(body.messages)).not.toMatch(/available now|in stock/);
+    const [thread] = (await call("/seller/conversations", { cookie: sellerB })).body;
+    expect(thread.runs[0].steps.filter((step: { type: string }) => step.type === "blocked")).toHaveLength(2);
+  });
+
+  it("blocks an agreed price in any language, then passes the question on", async () => {
+    agentSteps("Yes, 30,000 ETB is fine.", "እሺ፣ በ30 ሺህ ብር ይሁን።");
     const { body } = await ask("Will you take 30000?");
     expect(body.status).toBe("needs_seller");
-    expect(body.messages.at(-1).role).toBe("system");
-    expect(JSON.stringify(body.messages)).not.toContain("30k works");
+    expect(latest(body).role).toBe("system");
+    expect(JSON.stringify(body.messages)).not.toContain("ሺህ");
   });
 
-  it("drops a late AI answer after the seller takes over", async () => {
-    aiAnswers({ answer: "First.", needsSeller: false, reason: null });
+  it("creates an order only after a yes in a later message, and only once", async () => {
+    const order = ["create_order_request", { product_id: laptop, qty: 1 }] as [string, Record<string, unknown>];
+    agentSteps([order, order], "One Latitude for 45,000 ETB. Shall I send the request?");
+    const { body } = await ask("I want to buy it");
+    expect(await prisma.orderRequest.count()).toBe(0);
+    agentSteps([order, order], "Sent. The shop will answer soon.");
+    await call(`/conversations/${body.id}/messages`, { as: hana, body: { text: "Yes" } });
+    expect(await prisma.orderRequest.findMany()).toMatchObject([{ telegramUserId: "7", quantity: 1, priceEtb: 45000, status: "pending" }]);
+  });
+
+  it("stops after six steps and passes the question on", async () => {
+    agentSteps(...Array.from({ length: 8 }, (): AgentStep => [["get_product", { product_id: laptop }]]));
+    const { body } = await ask("Loop please");
+    expect(chat).toHaveBeenCalledTimes(6);
+    expect(body.status).toBe("needs_seller");
+  });
+
+  it("follows the language a shopper chose, even when the model is down", async () => {
+    await call("/me", { as: hana, method: "PUT", body: { language: "om" } });
+    chat.mockRejectedValue(new Error("down"));
+    const { body } = await ask("Hello?");
+    expect(latest(body)).toMatchObject({ role: "system", text: expect.stringContaining("Gargaaraan suuqii") });
+    expect(body.status).toBe("needs_seller");
+  });
+
+  it("stays silent while the seller has taken over, and drops a late reply", async () => {
+    agentSteps("First.");
     const { body } = await ask("Hi");
-    generateJson.mockImplementationOnce(async () => {
+    chat.mockImplementationOnce(async () => {
       await call(`/seller/conversations/${body.id}/messages`, { cookie: sellerA, body: { text: "I am here." } });
-      return JSON.stringify({ answer: "Too late.", needsSeller: false, reason: null });
+      return { content: { role: "model", parts: [{ text: "x" }] }, text: "Too late.", calls: [], tokens: 1 };
     });
     const next = await call(`/conversations/${body.id}/messages`, { as: hana, body: { text: "Anyone?" } });
-    expect(next.body.messages.at(-1).text).toBe("I am here.");
+    expect(latest(next.body).text).toBe("I am here.");
+
+    chat.mockClear();
+    expect((await call(`/conversations/${body.id}/messages`, { as: hana, body: { text: "OK" } })).body.status).toBe("seller");
+    expect(chat).not.toHaveBeenCalled();
+    await call(`/seller/conversations/${body.id}`, { cookie: sellerA, method: "PATCH", body: { status: "ai" } });
+    agentSteps("Happy to help.");
+    expect((await call(`/conversations/${body.id}/messages`, { as: hana, body: { text: "Hello again" } })).body.status).toBe("ai");
   });
 
   it("does not call the model when the shop switched its agent off", async () => {
     await prisma.shop.update({ where: { id: shopA }, data: { agentEnabled: false } });
     expect((await ask("Hello?")).body.status).toBe("needs_seller");
-    expect(generateJson).not.toHaveBeenCalled();
+    expect(chat).not.toHaveBeenCalled();
     await prisma.shop.update({ where: { id: shopA }, data: { agentEnabled: true } });
+  });
+});
+
+describe("search index", () => {
+  const input = { name: "Zenbook 14", category: "Laptop", brand: "ASUS", model: "Zenbook 14", priceEtb: 58000, condition: "new", available: true, description: null, specs: { ramGb: 16 } };
+  const vector = Array.from({ length: 1024 }, (_, index) => (index === 0 ? 1 : 0));
+
+  it("embeds on save, skips price changes, and re-embeds changed text", async () => {
+    const embed = vi.fn(async (texts: string[]) => texts.map(() => vector));
+    search.models = { embed, rerank: async (_query, documents) => documents.map((text) => (text.includes("Zenbook") ? 0.9 : 0.1)) };
+    const { body } = await call("/seller/products", { cookie: sellerA, body: input });
+    expect(body.embeddingStatus).toBe("ready");
+    const path = `/seller/products/${body.id}`;
+    await call(path, { cookie: sellerA, method: "PATCH", body: { priceEtb: 57000, available: null } });
+    expect(embed).toHaveBeenCalledTimes(1);
+    await call(path, { cookie: sellerA, method: "PATCH", body: { description: "Touch screen" } });
+    expect(embed).toHaveBeenCalledTimes(2);
+    expect(embed.mock.calls[1][0][0]).toContain("Touch screen");
+
+    // Searchable at once, and only what the reranker found relevant is offered.
+    aiAnswers({ category: null, unlistedProduct: null, brand: null, minPriceEtb: null, maxPriceEtb: null, minRamGb: null, minStorageGb: null, condition: null, keywords: [], cheapestFirst: false, queryEnglish: "zenbook" }, { reply: "Here.", recommendations: [{ productId: body.id, reason: "Fits.", tradeOff: null }], followUps: [] });
+    const answer = (await call("/assistant", { body: { message: "zenbook" } })).body;
+    expect(answer).toMatchObject({ closest: false, recommendations: [{ product: { id: body.id } }] });
+    expect(JSON.parse(generateJson.mock.calls[1][0].input).listings).toHaveLength(1);
+    await call(path, { cookie: sellerA, method: "DELETE" });
+  });
+
+  it("saves the product when embedding fails, finds it by keyword, and can retry", async () => {
+    search.models = { embed: async () => Promise.reject(new Error("down")), rerank: async () => Promise.reject(new Error("down")) };
+    const { status, body } = await call("/seller/products", { cookie: sellerA, body: input });
+    expect(status).toBe(201);
+    expect(body.embeddingStatus).toBe("failed");
+    aiAnswers({ category: null, unlistedProduct: null, brand: null, minPriceEtb: null, maxPriceEtb: null, minRamGb: null, minStorageGb: null, condition: null, keywords: [], cheapestFirst: false, queryEnglish: "zenbok 14" }, { reply: "Here.", recommendations: [], followUps: [] });
+    await call("/assistant", { body: { message: "zenbok 14" } });
+    expect(JSON.parse(generateJson.mock.calls[1][0].input).listings[0].id).toBe(body.id);
+
+    expect((await call(`/seller/products/${body.id}/reindex`, { cookie: sellerA, method: "POST" })).status).toBe(503);
+    search.models = { embed: async (texts) => texts.map(() => vector), rerank: async (_query, documents) => documents.map(() => 1) };
+    expect((await call(`/seller/products/${body.id}/reindex`, { cookie: sellerA, method: "POST" })).body.embeddingStatus).toBe("ready");
+    await call(`/seller/products/${body.id}`, { cookie: sellerA, method: "DELETE" });
+  });
+
+  it("labels weak matches and anything over budget", async () => {
+    search.models = { embed: async (texts) => texts.map(() => vector), rerank: async (_query, documents) => documents.map(() => 0.05) };
+    const needs = { category: null, unlistedProduct: null, brand: null, minPriceEtb: null, maxPriceEtb: 1000, minRamGb: null, minStorageGb: null, condition: null, keywords: [], cheapestFirst: false, queryEnglish: "laptop" };
+    aiAnswers(needs, { reply: "Nothing in budget.", recommendations: [{ productId: laptop, reason: "Closest.", tradeOff: null }], followUps: [] });
+    expect((await call("/assistant", { body: { message: "laptop under 1000" } })).body).toMatchObject({ closest: true, relaxed: ["budget"], recommendations: [{ overBudget: true }] });
+  });
+});
+
+describe("Telegram", () => {
+  const headers = { "X-Telegram-Bot-Api-Secret-Token": "hook-secret" };
+  let updateId = 100;
+  const message = (from: number, extra: object) =>
+    call("/telegram/webhook", { headers, body: { update_id: ++updateId, message: { message_id: updateId, from: { id: from, first_name: "Owner" }, chat: { id: from, type: "private" }, ...extra } } });
+  const press = (from: number, data: string) => call("/telegram/webhook", { headers, body: { update_id: ++updateId, callback_query: { id: "q", from: { id: from, first_name: "Owner" }, data } } });
+
+  it("refuses updates without the secret", async () => {
+    expect((await call("/telegram/webhook", { body: { update_id: 1 } })).status).toBe(401);
+    expect((await call("/telegram/webhook", { body: { update_id: 1 }, headers: { "X-Telegram-Bot-Api-Secret-Token": "wrong" } })).status).toBe(401);
+  });
+
+  it("connects an owner with a single-use link and signs them in", async () => {
+    const { url } = (await call("/seller/telegram-link", { cookie: sellerA, method: "POST" })).body;
+    const start = `/start ${new URL(url).searchParams.get("start")}`;
+    await message(600, { text: start });
+    await vi.waitFor(async () => expect((await prisma.shop.findUniqueOrThrow({ where: { id: shopA } })).ownerTelegramId).toBe("600"));
+    await message(601, { text: start });
+    await vi.waitFor(() => expect(sent.some((item) => item.chatId === "601" && item.text.includes("expired"))).toBe(true));
+
+    await message(600, { text: "/login" });
+    await vi.waitFor(() => expect(sent.at(-1)!.text).toContain("#login/"));
+    const token = sent.at(-1)!.text.split("#login/")[1];
+    const signedIn = await call("/seller/login-link", { body: { token } });
+    const cookie = signedIn.headers.get("set-cookie")!.split(";")[0];
+    expect((await call("/seller/me", { cookie })).body.shop.id).toBe(shopA);
+    expect((await call("/seller/login-link", { body: { token } })).status).toBe(401);
+  });
+
+  it("drafts a listing from a photo and publishes it once, after the owner confirms", async () => {
+    const draft = { isProduct: true, name: "HP 250 G8", category: "Laptop", brand: "HP", model: "250 G8", priceEtb: null, condition: "used", ramGb: null, storageGb: null, cpu: null, description: null };
+    aiAnswers(draft);
+    await message(600, { photo: [{ file_id: "photo" }], caption: "HP 250 G8 yagelegele" });
+    await vi.waitFor(() => expect(sent.at(-1)?.text).toContain("Still needed: Price"));
+    expect(JSON.stringify(sent.at(-1)!.options)).not.toContain("publish:");
+    expect(sent.at(-1)!.text).toContain("Memory (RAM): not stated");
+
+    aiAnswers({ ...draft, priceEtb: 28000 });
+    await message(600, { text: "28000", reply_to_message: { message_id: sent.at(-1)!.id } });
+    await vi.waitFor(() => expect(JSON.stringify(sent.at(-1)!.options)).toContain("publish:"));
+    expect(await prisma.product.count({ where: { name: "HP 250 G8" } })).toBe(0);
+    const publish = sent.at(-1)!.options!.buttons![0][0].callback_data!;
+    // Someone else's button press does nothing.
+    await press(999, publish);
+    await Promise.all([press(600, publish), press(600, publish)]);
+    await vi.waitFor(() => expect(sent.at(-1)!.text).toContain("is now listed"));
+    expect(await prisma.product.findMany({ where: { name: "HP 250 G8" } })).toMatchObject([{ shopId: shopA, priceEtb: 28000, available: null, specs: {} }]);
+    await prisma.product.deleteMany({ where: { name: "HP 250 G8" } });
+  });
+
+  it("lets the owner decide on an order, and tells the shopper", async () => {
+    await call("/orders", { as: hana, body: { productId: laptop } });
+    await vi.waitFor(() => expect(sent.some((item) => item.chatId === "600")).toBe(true));
+    const accept = sent.find((item) => item.chatId === "600")!.options!.buttons![0][0].callback_data!;
+    await press(600, accept);
+    await vi.waitFor(() => expect(sent.some((item) => item.chatId === "7" && item.text.includes("accepted"))).toBe(true));
+    expect((await call("/orders", { as: hana })).body[0].status).toBe("confirmed");
+    await prisma.shop.update({ where: { id: shopA }, data: { ownerTelegramId: null } });
   });
 });
 
@@ -243,7 +500,7 @@ describe("seller access", () => {
 
   it("cannot see or change another shop's records", async () => {
     const order = await call("/orders", { as: hana, body: { productId: laptop } });
-    aiAnswers({ answer: "Hello.", needsSeller: false, reason: null });
+    agentSteps("Hello.");
     const thread = await call("/conversations", { as: hana, body: { productId: laptop, text: "Hi" } });
 
     expect((await call("/seller/orders", { cookie: sellerB })).body).toEqual([]);

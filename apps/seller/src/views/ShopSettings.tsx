@@ -1,15 +1,16 @@
-import { Alert, App, Button, Form, Input } from "antd";
+import { Alert, App, Button, Form, Input, Select } from "antd";
 import { useState } from "react";
+import { languageName, LANGUAGES, t, type TextKey } from "../../../shared/i18n";
 import { api, errorText, type Shop } from "../api";
 import { useSession } from "../nav";
 import { PageHeader } from "../ui";
 
 type Values = Omit<Shop, "id" | "isSample" | "agentEnabled">;
 
-const POLICIES: { name: keyof Values; label: string; placeholder: string }[] = [
-  { name: "deliveryPolicy", label: "Delivery", placeholder: "Where you deliver, what it costs and how long it takes" },
-  { name: "paymentPolicy", label: "Payment", placeholder: "How customers pay you after you confirm a request" },
-  { name: "returnPolicy", label: "Returns and warranty", placeholder: "What happens if something is wrong with the product" },
+const POLICIES: { name: keyof Values; label: TextKey; placeholder: TextKey }[] = [
+  { name: "deliveryPolicy", label: "s.set.delivery", placeholder: "s.set.deliveryHint" },
+  { name: "paymentPolicy", label: "s.set.payment", placeholder: "s.set.paymentHint" },
+  { name: "returnPolicy", label: "s.set.returns", placeholder: "s.set.returnsHint" },
 ];
 
 export default function ShopSettings() {
@@ -34,9 +35,10 @@ export default function ShopSettings() {
           paymentPolicy: text(values.paymentPolicy),
           returnPolicy: text(values.returnPolicy),
           agentEnabled: shop.agentEnabled,
+          ownerLanguage: values.ownerLanguage,
         }),
       );
-      void message.success("Shop details saved");
+      void message.success(t("s.set.saved"));
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -45,34 +47,37 @@ export default function ShopSettings() {
 
   return (
     <>
-      <PageHeader title="Shop Settings" text="Shoppers see your name, location and description. Your AI agent uses everything here to answer them." />
+      <PageHeader title={t("s.nav.settings")} text={t("s.set.text")} />
       <Form layout="vertical" initialValues={shop} onFinish={save} style={{ maxWidth: 640 }}>
-        <Form.Item label="Shop name" name="name" rules={[{ required: true, min: 2, message: "Enter your shop name" }]}>
+        <Form.Item label={t("s.set.name")} name="name" rules={[{ required: true, min: 2, message: t("s.set.enterName") }]}>
           <Input maxLength={80} />
         </Form.Item>
-        <Form.Item label="Description" name="description">
+        <Form.Item label={t("s.prod.description")} name="description">
           <Input.TextArea rows={2} maxLength={600} />
         </Form.Item>
-        <Form.Item label="Location" name="location">
+        <Form.Item label={t("s.set.location")} name="location">
           <Input maxLength={160} />
         </Form.Item>
         <div className="grid gap-x-4 sm:grid-cols-2">
-          <Form.Item label="Phone" name="phone">
+          <Form.Item label={t("s.set.phone")} name="phone">
             <Input type="tel" maxLength={40} />
           </Form.Item>
-          <Form.Item label="Opening hours" name="openingHours">
+          <Form.Item label={t("s.set.hours")} name="openingHours">
             <Input maxLength={160} />
           </Form.Item>
         </div>
-        <h2 className="mt-2 mb-3 border-t border-line pt-5 text-lg font-semibold">Policies</h2>
+        <h2 className="mt-2 mb-3 border-t border-line pt-5 text-lg font-semibold">{t("s.set.policies")}</h2>
         {POLICIES.map((policy) => (
-          <Form.Item key={policy.name} label={policy.label} name={policy.name}>
-            <Input.TextArea rows={2} maxLength={600} placeholder={policy.placeholder} />
+          <Form.Item key={policy.name} label={t(policy.label)} name={policy.name}>
+            <Input.TextArea rows={2} maxLength={600} placeholder={t(policy.placeholder)} />
           </Form.Item>
         ))}
+        <Form.Item label={t("s.set.language")} name="ownerLanguage">
+          <Select options={LANGUAGES.map((value) => ({ value, label: languageName(value) }))} />
+        </Form.Item>
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         <Button type="primary" htmlType="submit" loading={saving}>
-          Save changes
+          {t("s.set.save")}
         </Button>
       </Form>
     </>
