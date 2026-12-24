@@ -2,7 +2,7 @@
 
 Shop smarter. Discover more.
 
-Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers manage those listings in a dashboard, where an AI agent answers routine questions and passes the rest to them. Built by Team Divas for DevFest Addis 2026, Challenges 01 (AI-Powered Telegram Mini Apps) and 04 (AI Products and Business Agents).
+Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers manage those listings in a dashboard, where an AI agent answers customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot work in Amharic, Afaan Oromo and English. Built by Team Divas for DevFest Addis 2026, Challenges 01 (AI-Powered Telegram Mini Apps) and 04 (AI Products and Business Agents).
 
 All seeded shops and listings are **sample data** and are labelled that way in both apps. The laptop pictures are generated illustrations, not photos of the listed models.
 
@@ -12,14 +12,16 @@ All seeded shops and listings are **sample data** and are labelled that way in b
 | --- | --- |
 | `apps/miniapp` | Shopper Mini App: assistant, listings, comparison, requests, messages |
 | `apps/seller` | Seller dashboard: overview, products, enquiries, orders, AI agent, analytics, settings |
-| `apps/api` | Express REST API, Prisma schema and AI service layer (`src/ai`) |
-| `apps/shared` | Theme, types and formatting used by both frontends |
+| `apps/api` | Express REST API, Prisma schema, search and AI (`src/ai`), seller agent (`src/agent`), Telegram bot (`src/telegram`) |
+| `apps/shared` | Theme, types, formatting and the texts in three languages (`locales`) |
 
-React, TypeScript, Vite and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini for AI and Cloudinary for product photos.
+React, TypeScript, Vite and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini and Voyage AI for AI, and Cloudinary for product photos.
+
+Read more: [architecture](docs/ARCHITECTURE.md), [one-page description](docs/ONE_PAGE.md), [AI usage](docs/AI_USAGE.md), [data, limits and costs](docs/DATA_AND_COSTS.md), [demo script](docs/DEMO_SCRIPT.md), [an AI mistake we caught](AI_MISTAKES.md), [status](STATUS.md).
 
 ## Setup
 
-You need Node.js 22.12 or newer and a PostgreSQL database such as Neon.
+You need Node.js 22.12 or newer and a PostgreSQL database with the `vector` and `pg_trgm` extensions, such as Neon.
 
 ```bash
 npm install
@@ -38,8 +40,12 @@ The seed replaces the three sample shops and everything in them, and leaves othe
 | Variable | Needed for |
 | --- | --- |
 | `DATABASE_URL`, `DIRECT_URL` | Everything. Neon's pooled and direct connection strings |
-| `BOT_TOKEN` | Recognising shoppers inside Telegram |
-| `GEMINI_API_KEY` | All AI features |
+| `TELEGRAM_BOT_TOKEN` | Recognising shoppers inside Telegram, and the bot |
+| `APP_URL` | The bot's buttons and links. The public https address |
+| `TELEGRAM_WEBHOOK_SECRET` | Checking that bot updates come from Telegram |
+| `TELEGRAM_POLLING=true` | Running the bot without a public address |
+| `GEMINI_API_KEY` | All AI features. `AGENT_MODEL` and `FAST_MODEL` choose the models |
+| `VOYAGE_API_KEY` | Search by meaning. Without it, search uses keywords |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Product photo upload |
 | `DEMO_SHOPPER=true` | Sending requests and messages from a normal browser. Ignored in production |
 
@@ -47,13 +53,18 @@ Never commit `.env`.
 
 To add a real shop with its own seller account: `npm run create-seller -w api -- "Shop name" seller@example.com`
 
+The free tiers of Gemini and Voyage allow only a few calls a minute. Turn on billing before showing the app to anyone.
+
+If you add a Voyage key later, `npm run embed -w api` embeds the listings that are missing.
+
 ## Telegram
 
-1. Create a bot with BotFather and set `BOT_TOKEN`.
-2. Run `cloudflared tunnel --url http://localhost:5173`.
-3. Set the HTTPS address as the bot's Menu Button URL in BotFather.
+1. Create a bot with BotFather and set `TELEGRAM_BOT_TOKEN`.
+2. Deploy, or open a tunnel to port 3000 after `npm run build`, and set `APP_URL` to the https address.
+3. Run `npm run bot:setup -w api`. It sets the webhook, the menu button and the commands of that bot, and replaces the ones it had.
+4. In the dashboard, open AI Business Agent and choose Connect Telegram. The owner opens the link and presses Start.
 
-The address changes whenever the tunnel restarts.
+The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` to open the dashboard.
 
 ## One server for everything
 
@@ -64,20 +75,31 @@ NODE_ENV=production npm start
 
 The API then serves the shopper app at `/` and the seller dashboard at `/seller/`. Production sign-in cookies need HTTPS. Behind a hosting platform's proxy, set `TRUST_PROXY=1`.
 
+Or with Docker:
+
+```bash
+docker build -t gebeya .
+docker run -p 3000:3000 --env-file production.env gebeya
+```
+
+`--env-file` keeps quotation marks, so write values without them. Run `npm run migrate -w api` against the database first.
+
 ## Demo path
 
 1. In the shopper app, ask for "a laptop for programming under 50,000 ETB".
 2. Compare the recommendations, open one, and send a request.
-3. Choose "Ask the shop" and ask about delivery, then ask for a discount.
-4. Sign in to the dashboard as that shop's seller. The discount question is waiting under Enquiries, and the request under Orders.
-5. Reply, and confirm the request with a note. The shopper sees both under Activity.
+3. Choose "Ask the shop" and ask if it comes with a charger. The listing does not say, so the agent asks the owner.
+4. Sign in to the dashboard as that shop's seller. The question is waiting under Enquiries, with the agent's steps. Answer it and save the answer.
+5. The shopper gets the answer. The next shopper who asks gets it straight away.
+6. Confirm the request under Orders. The shopper sees it under Activity.
 
 ## How the AI stays honest
 
 - The API reads the shopper's need, finds matching listings in the database, and gives the model only those.
 - Recommended product ids must be in that list. Prices, percentages and time spans in the text must appear in the data the model received. An answer that breaks this is retried once, then dropped. This check covers numbers, not every possible claim.
 - If Gemini fails, shoppers see an "AI is unavailable" notice with plain catalogue results, and questions to a shop go to the seller.
-- The seller's agent sees one shop only. Discounts, unconfirmed stock and missing policies go to the seller, and it stops as soon as the seller replies.
+- The seller's agent sees one shop only. Discounts, unconfirmed stock and unknown facts go to the owner, and it stays silent while the seller has taken over.
+- The agent can only reach a customer through one checked tool, so its notes are never sent.
 - Price ranges need at least three comparable listings and describe listed prices, not market value.
 - An order is a request to the shop. The app takes no payments.
 
@@ -90,10 +112,15 @@ npm run build
 TEST_DATABASE_URL="postgresql://…" npm test
 ```
 
-The tests **empty** the database in `TEST_DATABASE_URL`, so use a throwaway one with the migrations applied. AI replies are simulated in tests.
+The tests **empty** the database in `TEST_DATABASE_URL`, so use a throwaway one with the migrations applied. AI replies are simulated in tests. Two more checks call the real models, on sample data in your own database:
+
+```bash
+npm run eval -w api         # 18 searches, about 8 minutes on free keys
+npm run eval:agent -w api   # 6 agent conversations
+```
 
 ## Offline preview
 
 With `npm run dev` running, open either app with `?demo=1` to see four sample listings without a database. AI, messages and requests are off.
 
-More detail: [project audit](docs/PROJECT_AUDIT.md) and [reference analysis](docs/REFERENCE_REPOSITORY_ANALYSIS.md), both written before this version was built.
+Older notes: [project audit](docs/PROJECT_AUDIT.md) and [reference analysis](docs/REFERENCE_REPOSITORY_ANALYSIS.md), both written before this version was built.

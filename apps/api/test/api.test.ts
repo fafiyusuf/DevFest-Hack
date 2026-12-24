@@ -302,6 +302,16 @@ describe("the seller agent", () => {
     expect((await call(`/seller/knowledge/${row.id}`, { cookie: sellerB, method: "DELETE" })).status).toBe(404);
   });
 
+  it("writes to the owner in the owner's language", async () => {
+    agentSteps(
+      [["ask_owner", { question: "Laaptooppiin kun chaarjarii waliin dhufaa?", product_id: laptop, reason: "Hin beekamu" }]],
+      [["ask_owner", { question: "Does it come with a charger?", product_id: laptop, reason: "Not in the listing" }]],
+      "Abbaa suuqii gaafadheera.",
+    );
+    expect((await ask("Chaarjarii waliin dhufaa?")).body.status).toBe("needs_seller");
+    expect(await prisma.escalation.findMany()).toMatchObject([{ question: "Does it come with a charger?" }]);
+  });
+
   it("blocks a claim that unconfirmed stock is available", async () => {
     aiAnswers({ claims: true }, { claims: true });
     agentSteps("Yes, it is available now.", "It is in stock.");

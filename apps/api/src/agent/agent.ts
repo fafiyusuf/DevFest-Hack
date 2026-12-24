@@ -142,14 +142,16 @@ export async function runAgent(provider: AiProvider | null, request: AgentReques
     const replyCall = turn.calls.find((call) => call.name === SEND_REPLY);
     const otherCalls = turn.calls.filter((call) => call.name !== SEND_REPLY);
     const parts = [];
+    let failed = false;
     for (const call of otherCalls) {
       const at = Date.now();
       const result = await runTool(call.name, call.args, context);
       evidence.push(result);
+      if (result.error) failed = true;
       steps.push({ type: "tool", tool: call.name, args: call.args, result, ms: Date.now() - at });
       parts.push(answer(call, result));
     }
-    const readsFirst = otherCalls.some((call) => !REPLY_CAN_FOLLOW.includes(call.name));
+    const readsFirst = failed || otherCalls.some((call) => !REPLY_CAN_FOLLOW.includes(call.name));
     if (otherCalls.length && (!replyCall || readsFirst)) {
       if (replyCall) parts.push(answer(replyCall, { sent: false, problem: "Read the other results first, then reply." }));
       contents.push({ role: "user", parts });

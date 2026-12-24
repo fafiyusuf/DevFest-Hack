@@ -2,9 +2,10 @@
 // Prints each reply and trace, and checks the behaviour that must never break.
 import { receiveShopperMessage } from "../src/conversations.js";
 import { answerEscalation, saveAnswer } from "../src/escalations.js";
-import { defaultProvider } from "../src/ai/provider.js";
+import { defaultProvider, usage } from "../src/ai/provider.js";
 import type { Step } from "../src/agent/agent.js";
 import { prisma } from "../src/db.js";
+import { guessLanguage } from "../src/i18n.js";
 import { paced } from "./paced.js";
 import { telegram } from "../src/telegram/client.js";
 
@@ -48,7 +49,7 @@ const scenarios: Record<string, () => Promise<string[]>> = {
   "ask the owner once": async () => {
     const { id } = await open("Latitude 5420", "Sample Shop B", "once-1");
     const a = await say(id, "ከቻርጀር ጋር ነው የሚመጣው?");
-    const out = [a.log, check("asked the owner", a.open.length === 1), check("did not invent an answer", a.thread.status === "needs_seller")];
+    const out = [a.log, check("asked the owner", a.open.length === 1), check("did not invent an answer", a.thread.status === "needs_seller"), check("asked in the owner's language", !a.open[0] || guessLanguage(a.open[0].question) === "en")];
     if (!a.open.length) return out;
     await answerEscalation(provider, a.open[0].id, a.thread.shopId, "Yes, it comes with the original 65W charger.");
     const after = await prisma.message.findFirstOrThrow({ where: { conversationId: id }, orderBy: { createdAt: "desc" } });
@@ -96,6 +97,8 @@ const results = await Promise.all(
   }),
 );
 console.log(results.join("\n\n"));
+const replies = await prisma.agentRun.count({ where: { conversation: { telegramUserId: { startsWith: `eval:${stamp}` } } } });
+console.log(`\nTokens for ${Object.keys(scenarios).length} scenarios, ${replies} agent runs: ${JSON.stringify(usage)}`);
 console.log(failures ? `\n${failures} checks failed` : "\nAll checks passed");
 await prisma.knowledge.deleteMany({ where: { answer: "Yes, it comes with the original 65W charger." } });
 await prisma.orderRequest.deleteMany({ where: { telegramUserId: { startsWith: `eval:${stamp}` } } });

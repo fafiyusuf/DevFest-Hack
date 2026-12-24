@@ -1,4 +1,4 @@
-import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type FunctionDeclaration } from "@google/genai";
+import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type FunctionDeclaration, type GenerateContentResponse } from "@google/genai";
 import { z } from "zod";
 import { env } from "../env.js";
 
@@ -28,6 +28,15 @@ const isTemporary = (error: unknown) => {
   const status = (error as { status?: number })?.status;
   return status === undefined || status === 429 || status >= 500;
 };
+/** Tokens used since the process started, by model. Output includes thinking, as it is billed. */
+export const usage: Record<string, { calls: number; input: number; output: number }> = {};
+function meter(model: string, data?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }) {
+  const total = (usage[model] ??= { calls: 0, input: 0, output: 0 });
+  total.calls++;
+  total.input += data?.promptTokenCount ?? 0;
+  total.output += (data?.candidatesTokenCount ?? 0) + (data?.thoughtsTokenCount ?? 0);
+}
+
 const MAIN_TIMEOUT_MS = 12_000;
 const COOL_DOWN_MS = 30_000;
 
@@ -45,7 +54,12 @@ export class GeminiProvider implements AiProvider {
   }
 
   /** Tries the main model, then the quick one. After a failure the main model rests, so people do not wait for it again. */
-  private async withFallback<T>(run: (model: string, timeout: number) => Promise<T>, fast = false): Promise<T> {
+  private async withFallback(call: (model: string, timeout: number) => Promise<GenerateContentResponse>, fast = false) {
+    const run = async (model: string, timeout: number) => {
+      const response = await call(model, timeout);
+      meter(model, response.usageMetadata);
+      return response;
+    };
     if (!fast && this.model !== this.fastModel && Date.now() >= this.mainRestsUntil) {
       try {
         return await run(this.model, MAIN_TIMEOUT_MS);

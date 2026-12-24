@@ -15,9 +15,11 @@ export function t(language: Language, key: string, values: Record<string, string
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
 }
 
-/** A first guess from the script and common words. Only used for fixed notices when no language was chosen. */
+/** A first guess from the script and common words. For fixed notices when no language was chosen, and to check questions written for an owner. */
 export function guessLanguage(text: string): Language {
   if (/\p{Script=Ethiopic}/u.test(text)) return "am";
-  if (/\b(jira|qabda|qabdu|meeqa|gatii|barbaada|barbaada|akkam|maal|eessa|yoom|nan|kana|keessan|galatoomi|bilbila)\b/i.test(text)) return "om";
+  if (/\b(jira|qabda|qabdu|meeqa|gatii|barbaada|akkam|maal|eessa|yoom|nan|kana|keessan|galatoomi|bilbila|waliin|dhufaa)\b/i.test(text)) return "om";
+  // Doubled a, i and u are everywhere in Afaan Oromo and almost never in English.
+  if ((text.match(/\b\w*(aa|ii|uu)\w*/gi)?.length ?? 0) >= 2) return "om";
   return "en";
 }

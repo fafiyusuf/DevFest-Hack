@@ -5,6 +5,8 @@ import { describe, searchProducts, type CatalogueProduct } from "../ai/catalogue
 import { toVector } from "../ai/indexing.js";
 import { search } from "../ai/voyage.js";
 import { prisma, publicProduct } from "../db.js";
+import { asLanguage, guessLanguage } from "../i18n.js";
+import { LANGUAGE_NAMES } from "../ai/shopper.js";
 import { comparableListings } from "../insights.js";
 import { createOrderRequest, OrderError } from "../orders.js";
 
@@ -23,6 +25,8 @@ export type ToolContext = {
   confirmedStock: Set<string | null>;
   escalation: { question: string; reason: string; productId: string | null } | null;
   orderId: string | null;
+  /** The model was already told once to write to the owner in their language. */
+  languageReminded?: boolean;
 };
 
 const productId = z.string().min(1).max(64);
@@ -155,6 +159,12 @@ const handlers: { [Name in ToolName]: (args: z.output<(typeof schemas)[Name]>, c
 
   async ask_owner({ question, product_id, reason }, context) {
     if (product_id && !(await ownProducts([product_id], context)).length) return NOT_FOUND;
+    const ownerLanguage = asLanguage(context.shop.ownerLanguage);
+    if (guessLanguage(question) !== ownerLanguage && !context.languageReminded) {
+      // Once only. A question in the wrong language is still better than no question.
+      context.languageReminded = true;
+      return { error: `Not sent. The owner reads ${LANGUAGE_NAMES[ownerLanguage]}. Call ask_owner again with question and reason in ${LANGUAGE_NAMES[ownerLanguage]}.` };
+    }
     context.escalation = { question, reason, productId: product_id ?? null };
     return { sent: true, next: "Tell the customer honestly that you asked the owner and will answer here." };
   },
