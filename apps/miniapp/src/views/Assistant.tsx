@@ -50,25 +50,21 @@ function Pick({ item, best }: { item: Recommendation; best: boolean }) {
   );
 }
 
-/** The API answers once, at the end, so these follow the usual time of each step. */
+/** Typing dots at once. The API answers only at the end, so the words follow the usual time of each step of a search. */
 function Progress() {
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const timers = [setTimeout(() => setStep(1), 2500), setTimeout(() => setStep(2), 5000)];
+    const timers = [2500, 5000, 8000].map((after, index) => setTimeout(() => setStep(index + 1), after));
     return () => timers.forEach(clearTimeout);
   }, []);
   return (
-    <div className="space-y-3">
-      <p className="flex items-center gap-2 font-semibold text-forest" role="status">
-        <Sparkles size={18} className="animate-pulse" /> {t((["assistant.searching", "assistant.comparing", "assistant.preparing"] as const)[step])}
-      </p>
-      <div className="panel overflow-hidden" aria-hidden="true">
-        <div className="skeleton h-36" />
-        <div className="space-y-2.5 p-4">
-          <div className="skeleton h-5 w-1/3 rounded" />
-          <div className="skeleton h-4 w-3/4 rounded" />
-        </div>
-      </div>
+    <div role="status" className="animate-rise flex w-fit items-center gap-3 rounded-card rounded-bl-sm bg-surface px-4 py-3.5 shadow-card">
+      <span className="flex gap-1.5" aria-hidden="true">
+        {[0, 1, 2].map((dot) => (
+          <span key={dot} className="size-2 animate-bounce rounded-full bg-forest" style={{ animationDelay: `${dot * 140}ms` }} />
+        ))}
+      </span>
+      <span className={step ? "text-sm font-medium text-muted" : "sr-only"}>{t((["assistant.searching", "assistant.searching", "assistant.comparing", "assistant.preparing"] as const)[step])}</span>
     </div>
   );
 }
@@ -130,7 +126,7 @@ export default function Assistant() {
             </p>
           ) : (
             <div key={index} className="space-y-3">
-              <p className={`leading-relaxed whitespace-pre-wrap ${entry.mode === "fallback" ? "rounded-control bg-gold-tint px-3 py-2.5 text-[15px] text-gold" : ""}`}>
+              <p className={`animate-rise w-fit max-w-[90%] rounded-card rounded-bl-sm px-3.5 py-2.5 leading-relaxed whitespace-pre-wrap ${entry.mode === "fallback" ? "bg-gold-tint text-[15px] text-gold" : "bg-surface shadow-card"}`}>
                 {entry.text}
               </p>
               {entry.closest && picks.length > 0 && <p className="text-sm font-semibold text-gold">{t("assistant.closest")}</p>}

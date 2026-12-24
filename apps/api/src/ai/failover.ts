@@ -2,10 +2,12 @@ import { env } from "../env.js";
 import { GroqError, GroqRoute } from "./groq.js";
 import { GeminiRoute, ProvidersFailedError, type AiProvider, type ChatRequest, type JsonRequest, type ModelRoute } from "./provider.js";
 
-type Limits = { totalMs: number; attemptMs: number };
+type Limits = { totalMs: number; attemptMs: number; pauseMs?: number };
 // The total covers every attempt together, so a person never waits for one key after another.
 const FAST: Limits = { totalMs: 12_000, attemptMs: 6_000 };
 const THOROUGH: Limits = { totalMs: 20_000, attemptMs: 8_000 };
+/** A busy model often answers again within a second. */
+const PAUSE_MS = 900;
 const REST_MS = 30_000;
 const REFUSED_REST_MS = 10 * 60_000;
 /** Less time than this is not worth another attempt. */
@@ -29,6 +31,8 @@ function classify(error: unknown): Failure {
 /** Tries the routes in order until one answers or the time is up. */
 export class FailoverProvider implements AiProvider {
   private readonly restsUntil = new Map<string, number>();
+  /** Resting because of a quota or a bad key, where asking again soon cannot help. */
+  private readonly blocked = new Set<string>();
 
   constructor(
     private readonly thorough: ModelRoute[],
@@ -45,33 +49,62 @@ export class FailoverProvider implements AiProvider {
     return this.run(this.thorough.filter((route) => route.handles !== "photos"), this.limits.thorough, (route, timeoutMs) => route.chat(request, timeoutMs));
   }
 
-  private async run<T>(routes: ModelRoute[], { totalMs, attemptMs }: Limits, attempt: (route: ModelRoute, timeoutMs: number) => Promise<T>): Promise<T> {
+  private async run<T>(routes: ModelRoute[], { totalMs, attemptMs, pauseMs = PAUSE_MS }: Limits, attempt: (route: ModelRoute, timeoutMs: number) => Promise<T>): Promise<T> {
     const deadline = Date.now() + totalMs;
-    const awake = routes.filter((route) => (this.restsUntil.get(route.name) ?? 0) <= Date.now());
-    const downModels = new Set<string>();
+    const resting = (route: ModelRoute) => (this.restsUntil.get(route.name) ?? 0) > Date.now();
+    const awake = routes.filter((route) => !resting(route));
+    const failedModels = new Set<string>();
+    const wrongFor = new Set<string>();
     const failures: string[] = [];
+
+    const tryAll = async (list: ModelRoute[]): Promise<{ value: T } | null> => {
+      for (const route of list) {
+        // Another key does not help when the model itself is down or slow.
+        if (failedModels.has(route.model)) continue;
+        const left = deadline - Date.now();
+        if (left < MINIMUM_MS) {
+          failures.push("time limit reached");
+          break;
+        }
+        try {
+          const value = await attempt(route, Math.min(left, attemptMs));
+          for (const other of routes) if (other.model === route.model && !this.blocked.has(other.name)) this.restsUntil.delete(other.name);
+          return { value };
+        } catch (error) {
+          const failure = classify(error);
+          failures.push(`${route.name}: ${failure.label}`);
+          console.warn(`AI provider failed: ${route.name}, ${failure.label}`);
+          // The request itself is wrong, so every Gemini key would refuse it. Another provider may not.
+          if (failure.kind === "request" || failure.kind === "down") failedModels.add(route.model);
+          if (failure.kind === "request" || failure.kind === "answer") wrongFor.add(route.model);
+          const rest = (name: string, ms: number) => this.restsUntil.set(name, Date.now() + Math.min(ms, REFUSED_REST_MS));
+          if (failure.kind === "limited" || failure.kind === "refused") {
+            this.blocked.add(route.name);
+            rest(route.name, failure.kind === "refused" ? REFUSED_REST_MS : (failure.restMs ?? REST_MS));
+          }
+          if (failure.kind === "down") {
+            for (const other of routes) {
+              if (other.model !== route.model || (this.blocked.has(other.name) && resting(other))) continue;
+              this.blocked.delete(other.name);
+              rest(other.name, REST_MS);
+            }
+          }
+        }
+      }
+      return null;
+    };
+
     // If everything is resting, trying is still better than giving up.
-    for (const route of awake.length ? awake : routes) {
-      // Another key does not help when the model itself is down or slow.
-      if (downModels.has(route.model)) continue;
-      const left = deadline - Date.now();
-      if (left < MINIMUM_MS) {
-        failures.push("time limit reached");
-        break;
-      }
-      try {
-        return await attempt(route, Math.min(left, attemptMs));
-      } catch (error) {
-        const failure = classify(error);
-        failures.push(`${route.name}: ${failure.label}`);
-        console.warn(`AI provider failed: ${route.name}, ${failure.label}`);
-        // The request itself is wrong, so every Gemini key would refuse it. Another provider may not.
-        if (failure.kind === "request" || failure.kind === "down") downModels.add(route.model);
-        const rest = (name: string, ms: number) => this.restsUntil.set(name, Date.now() + Math.min(ms, REFUSED_REST_MS));
-        if (failure.kind === "limited") rest(route.name, failure.restMs ?? REST_MS);
-        if (failure.kind === "refused") rest(route.name, REFUSED_REST_MS);
-        if (failure.kind === "down") for (const other of routes) if (other.model === route.model) rest(other.name, REST_MS);
-      }
+    const first = await tryAll(awake.length ? awake : routes);
+    if (first) return first.value;
+
+    // Nobody answered. A model that was only busy gets one more chance, so a conversation survives a short hiccup.
+    const busy = routes.filter((route) => !wrongFor.has(route.model) && !(this.blocked.has(route.name) && resting(route)));
+    if (busy.length && deadline - Date.now() > pauseMs + MINIMUM_MS) {
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+      failedModels.clear();
+      const second = await tryAll(busy);
+      if (second) return second.value;
     }
     throw new ProvidersFailedError(`No AI provider answered (${failures.join("; ") || "none can read this request"})`);
   }
@@ -81,7 +114,9 @@ export class FailoverProvider implements AiProvider {
 export function defaultProvider(): AiProvider | null {
   const gemini = (model: string) => env.geminiApiKeys.map((key, index) => new GeminiRoute(`Gemini key ${index + 1} (${model})`, key, model));
   const groq = (model: string, handles: "text" | "photos") => env.groqApiKeys.map((key, index) => new GroqRoute(`Groq key ${index + 1} (${model})`, key, model, handles));
-  const fast = [...gemini(env.fastModel), ...groq(env.groqModel, "text"), ...groq(env.groqVisionModel, "photos")];
-  const thorough = env.geminiModel === env.fastModel ? fast : [...gemini(env.geminiModel), ...fast];
+  // The larger model is often free while the quick one is busy.
+  const larger = env.geminiModel === env.fastModel ? [] : gemini(env.geminiModel);
+  const fast = [...gemini(env.fastModel), ...larger, ...groq(env.groqModel, "text"), ...groq(env.groqVisionModel, "photos")];
+  const thorough = larger.length ? [...larger, ...fast.filter((route) => !larger.includes(route as GeminiRoute))] : fast;
   return fast.length ? new FailoverProvider(thorough, fast) : null;
 }

@@ -95,6 +95,14 @@ describe("provider failover", () => {
     expect(second.generateJson).not.toHaveBeenCalled();
   });
 
+  it("asks a busy model once more before giving up, but not a key without quota", async () => {
+    let calls = 0;
+    const [busy, empty] = [route("G1", "gemini", async () => (++calls === 1 ? fails(503)() : "back")), route("Q", "groq", fails(429))];
+    const limits = { totalMs: 3000, attemptMs: 500, pauseMs: 10 };
+    expect(await ask([busy, empty], {}, { fast: limits, thorough: limits }).answer()).toBe("back");
+    expect(empty.generateJson).toHaveBeenCalledTimes(1);
+  });
+
   it("stops at the total time limit and is not started again", async () => {
     const slow = (name: string) => {
       const item = route(name, name, ok(""));
