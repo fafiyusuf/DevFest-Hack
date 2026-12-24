@@ -1,1 +1,20 @@
-@import "tailwindcss";
+@import "../../shared/theme.css";
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-[15px] font-semibold transition-colors disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-forest text-surface hover:bg-forest-deep;
+}
+@utility btn-secondary {
+  @apply btn border border-line bg-surface text-ink hover:border-forest;
+}
+@utility field {
+  @apply w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base outline-none placeholder:text-muted focus:border-forest;
+}
+@utility panel {
+  @apply rounded-card border border-line bg-surface;
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
