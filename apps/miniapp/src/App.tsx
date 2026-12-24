@@ -14,7 +14,6 @@ import ProductDetail from "./views/ProductDetail";
 import Sell, { SellShop } from "./views/Sell";
 import SellProduct from "./views/SellProduct";
 import SellThread from "./views/SellThread";
-import { OpeningRibbon } from "./views/ShopOpening";
 import { NewThread, ThreadView } from "./views/ThreadView";
 
 const TABS: { view: View; label: TextKey; icon: LucideIcon }[] = [
@@ -172,7 +171,6 @@ export default function App() {
         {!online && <p role="status" className="bg-gold-tint px-4 py-2.5 text-sm text-gold">{t("common.offline")}</p>}
         <Screen key={language} view={view} />
       </div>
-      {view.name === "home" && <OpeningRibbon />}
       {isTab && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg bg-linear-to-t from-ivory from-40% to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:pointer-events-auto">
           {compared.length > 0 && view.name === "home" && (
