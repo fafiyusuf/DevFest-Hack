@@ -22,7 +22,7 @@ export const env = {
   // Keys made in MongoDB Atlas need https://ai.mongodb.com/v1
   voyageBaseUrl: process.env.VOYAGE_BASE_URL || "https://api.voyageai.com/v1",
   // Public HTTPS address of the shopper app. The bot's buttons need it.
-  appUrl: (process.env.APP_URL ?? "").replace(/\/$/, ""),
+  appUrl: (process.env.APP_URL || (process.env.RENDER ? "https://dev-fest-hack.vercel.app" : "")).replace(/\/$/, ""),
   // The dashboard. In production the API serves it under the same address.
   // On Render, APP_URL is the Mini App on Vercel, which has no dashboard, so Render's own address comes first.
   sellerUrl: process.env.SELLER_URL || [process.env.RENDER_EXTERNAL_URL, process.env.APP_URL].filter(Boolean).map((url) => `${url!.replace(/\/$/, "")}/seller/`)[0] || "",
