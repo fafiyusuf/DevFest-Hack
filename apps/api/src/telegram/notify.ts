@@ -1,0 +1,81 @@
+import { prisma } from "../db.js";
+import { env } from "../env.js";
+import { asLanguage, guessLanguage, t } from "../i18n.js";
+import { telegram, type Button } from "./client.js";
+
+const etb = (amount: number) => `${amount.toLocaleString("en-US")} ETB`;
+
+/** Messages are a courtesy: everything is also in the dashboard, so a failure is logged and never breaks the caller. */
+async function quietly(what: string, action: () => Promise<void>) {
+  try {
+    await action();
+  } catch (error) {
+    console.error(`${what} was not sent:`, (error as Error).message);
+  }
+}
+
+export const notifyOwnerOfQuestion = (escalationId: string) =>
+  quietly("Owner question", async () => {
+    const row = await prisma.escalation.findUniqueOrThrow({
+      where: { id: escalationId },
+      include: { product: true, conversation: { include: { shop: true, product: true } } },
+    });
+    const { shop, shopperName, product } = row.conversation;
+    if (!telegram.client || !shop.ownerTelegramId) return;
+    const language = asLanguage(shop.ownerLanguage);
+    const about = row.product ?? product;
+    const lines = [
+      t(language, "bot.question", { customer: shopperName ?? "", product: `${about.name}, ${etb(about.priceEtb)}` }),
+      "",
+      row.question,
+      // The customer's own words are always shown, so nothing is lost in translation.
+      ...(row.customerText !== row.question ? ["", `${t(language, "bot.customerWrote")} “${row.customerText}”`] : []),
+      "",
+      t(language, "bot.replyHint"),
+    ];
+    const message = await telegram.client.send(shop.ownerTelegramId, lines.join("\n"), { forceReply: true });
+    await prisma.escalation.update({ where: { id: escalationId }, data: { telegramMessageId: message.message_id } });
+  });
+
+export const notifyOwnerOfOrder = (orderId: string) =>
+  quietly("Order notice", async () => {
+    const order = await prisma.orderRequest.findUniqueOrThrow({ where: { id: orderId }, include: { product: { include: { shop: true } } } });
+    const { shop } = order.product;
+    if (!telegram.client || !shop.ownerTelegramId) return;
+    const language = asLanguage(shop.ownerLanguage);
+    const text = t(language, "bot.order", {
+      customer: order.shopperName ?? "",
+      quantity: order.quantity,
+      product: order.product.name,
+      total: etb((order.priceEtb ?? order.product.priceEtb) * order.quantity),
+    });
+    await telegram.client.send(shop.ownerTelegramId, order.message ? `${text}\n\n“${order.message}”` : text, {
+      buttons: [
+        [
+          { text: t(language, "bot.accept"), callback_data: `order:confirmed:${order.id}` },
+          { text: t(language, "bot.reject"), callback_data: `order:rejected:${order.id}` },
+        ],
+      ],
+    });
+  });
+
+export const openApp = (language: "en" | "am" | "om"): Button[][] | undefined =>
+  env.appUrl.startsWith("https://") ? [[{ text: t(language, "bot.openApp"), web_app: { url: env.appUrl } }]] : undefined;
+
+/** Tells the shopper about a reply. Telegram refuses if they never allowed messages, which is fine. */
+export const notifyShopper = (conversationId: string, text: string) =>
+  quietly("Shopper notice", async () => {
+    const row = await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId }, include: { shop: { select: { name: true } } } });
+    if (!telegram.client || !/^\d+$/.test(row.telegramUserId)) return;
+    const chosen = (await prisma.telegramUser.findUnique({ where: { id: row.telegramUserId } }))?.language;
+    await telegram.client.send(row.telegramUserId, `${row.shop.name}:\n${text}`, { buttons: openApp(chosen ? asLanguage(chosen) : guessLanguage(text)) });
+  });
+
+export const notifyShopperOfDecision = (orderId: string) =>
+  quietly("Order decision", async () => {
+    const order = await prisma.orderRequest.findUniqueOrThrow({ where: { id: orderId }, include: { product: { include: { shop: { select: { name: true } } } } } });
+    if (!telegram.client || !/^\d+$/.test(order.telegramUserId) || !["confirmed", "rejected"].includes(order.status)) return;
+    const language = asLanguage((await prisma.telegramUser.findUnique({ where: { id: order.telegramUserId } }))?.language);
+    const text = t(language, order.status === "confirmed" ? "bot.orderAccepted" : "bot.orderRejected", { shop: order.product.shop.name, product: order.product.name });
+    await telegram.client.send(order.telegramUserId, order.sellerNote ? `${text}\n\n“${order.sellerNote}”` : text, { buttons: openApp(language) });
+  });

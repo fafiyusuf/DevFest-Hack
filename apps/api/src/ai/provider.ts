@@ -1,43 +1,103 @@
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Content, type FunctionDeclaration } from "@google/genai";
 import { z } from "zod";
 import { env } from "../env.js";
 
 export class AiError extends Error {}
 
-/** The only thing a model has to do: turn instructions and input into JSON text that fits a schema. */
+export type JsonRequest = {
+  system: string;
+  input: string;
+  schema: unknown;
+  /** Uses the quick model. For steps a person is waiting on. */
+  fast?: boolean;
+  image?: { mimeType: string; data: string };
+};
+export type ToolCall = { id?: string; name: string; args: Record<string, unknown> };
+/** `content` goes back into the next request untouched, so the model's thought signatures survive. */
+export type ChatTurn = { content: Content; text: string; calls: ToolCall[]; tokens: number };
+
 export interface AiProvider {
-  generateJson(request: { system: string; input: string; schema: unknown }): Promise<string>;
+  /** Turns instructions and input into JSON text that fits a schema. */
+  generateJson(request: JsonRequest): Promise<string>;
+  /** One step of a conversation in which the model may call tools. */
+  chat(request: { system: string; contents: Content[]; tools: FunctionDeclaration[] }): Promise<ChatTurn>;
 }
+
+/** Busy, over quota or too slow. Another model may still answer. */
+const isTemporary = (error: unknown) => {
+  const status = (error as { status?: number })?.status;
+  return status === undefined || status === 429 || status >= 500;
+};
+const MAIN_TIMEOUT_MS = 12_000;
+const COOL_DOWN_MS = 30_000;
 
 export class GeminiProvider implements AiProvider {
   private readonly client: GoogleGenAI;
+  private mainRestsUntil = 0;
 
   constructor(
     apiKey: string,
     private readonly model: string,
+    private readonly fastModel: string,
     baseUrl?: string,
   ) {
-    this.client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 20_000, ...(baseUrl ? { baseUrl } : {}) } });
+    this.client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 25_000, ...(baseUrl ? { baseUrl } : {}) } });
   }
 
-  async generateJson({ system, input, schema }: { system: string; input: string; schema: unknown }) {
-    const response = await this.client.models.generateContent({
-      model: this.model,
-      contents: input,
+  /** Tries the main model, then the quick one. After a failure the main model rests, so people do not wait for it again. */
+  private async withFallback<T>(run: (model: string, timeout: number) => Promise<T>, fast = false): Promise<T> {
+    if (!fast && this.model !== this.fastModel && Date.now() >= this.mainRestsUntil) {
+      try {
+        return await run(this.model, MAIN_TIMEOUT_MS);
+      } catch (error) {
+        if (!isTemporary(error)) throw error;
+        this.mainRestsUntil = Date.now() + COOL_DOWN_MS;
+        console.warn(`${this.model} is unavailable, using ${this.fastModel}.`);
+      }
+    }
+    return run(this.fastModel, 20_000);
+  }
+
+  async generateJson({ system, input, schema, fast, image }: JsonRequest) {
+    const response = await this.withFallback((model, timeout) => this.client.models.generateContent({
+      model,
+      contents: image ? [{ role: "user", parts: [{ inlineData: image }, { text: input }] }] : input,
       config: {
+        httpOptions: { timeout },
         systemInstruction: system,
         responseMimeType: "application/json",
         responseJsonSchema: schema,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel: fast ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW },
       },
-    });
+    }), fast);
     if (!response.text) throw new Error("Gemini returned no text");
     return response.text;
+  }
+
+  async chat({ system, contents, tools }: { system: string; contents: Content[]; tools: FunctionDeclaration[] }): Promise<ChatTurn> {
+    const response = await this.withFallback((model, timeout) => this.client.models.generateContent({
+      model,
+      contents,
+      config: {
+        httpOptions: { timeout },
+        systemInstruction: system,
+        tools: [{ functionDeclarations: tools }],
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    }));
+    const content = response.candidates?.[0]?.content;
+    if (!content?.parts?.length) throw new Error("Gemini returned no content");
+    return {
+      content,
+      text: content.parts.filter((part) => part.text && !part.thought).map((part) => part.text).join("").trim(),
+      calls: content.parts.flatMap(({ functionCall: call }) => (call?.name ? [{ id: call.id, name: call.name, args: call.args ?? {} }] : [])),
+      tokens: response.usageMetadata?.totalTokenCount ?? 0,
+    };
   }
 }
 
 export const defaultProvider = (): AiProvider | null =>
-  env.geminiApiKey ? new GeminiProvider(env.geminiApiKey, env.geminiModel) : null;
+  env.geminiApiKey ? new GeminiProvider(env.geminiApiKey, env.geminiModel, env.fastModel) : null;
 
 /**
  * Runs one structured request. `check` returns a problem description when the answer
@@ -45,7 +105,7 @@ export const defaultProvider = (): AiProvider | null =>
  */
 export async function runStructured<Schema extends z.ZodType>(
   provider: AiProvider | null,
-  request: { system: string; input: string; schema: Schema; check?: (output: z.output<Schema>) => string | null },
+  request: Omit<JsonRequest, "schema"> & { schema: Schema; check?: (output: z.output<Schema>) => string | null },
 ): Promise<z.output<Schema>> {
   if (!provider) throw new AiError("GEMINI_API_KEY is not set");
   const schema = z.toJSONSchema(request.schema);
@@ -54,7 +114,7 @@ export async function runStructured<Schema extends z.ZodType>(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const output = request.schema.parse(JSON.parse(await provider.generateJson({ system: request.system, input, schema })));
+      const output = request.schema.parse(JSON.parse(await provider.generateJson({ system: request.system, input, schema, fast: request.fast, image: request.image })));
       problem = request.check?.(output) ?? "";
       if (!problem) return output;
     } catch (error) {

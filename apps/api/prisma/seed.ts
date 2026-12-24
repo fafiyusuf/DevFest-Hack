@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { PrismaClient, type Shop } from "@prisma/client";
+import { backfill } from "../src/ai/indexing.js";
 import { hashPassword } from "../src/identity.js";
 import { sampleImageUrl } from "./sampleImages.js";
 
@@ -10,6 +11,11 @@ const laptops = [
   { shop: 1, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 47000, condition: "refurbished", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: null },
   { shop: 2, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 49000, condition: "used", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: true },
   { shop: 0, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 52000, condition: "refurbished", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: false },
+  // Enough used T14s for a price check with more than five comparable listings.
+  { shop: 1, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 44000, condition: "used", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: true },
+  { shop: 2, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 46500, condition: "used", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: null },
+  { shop: 1, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 48000, condition: "used", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: true },
+  { shop: 0, name: "Lenovo ThinkPad T14", brand: "Lenovo", model: "ThinkPad T14", priceEtb: 47500, condition: "used", specs: { ramGb: 16, storageGb: 512, cpu: "Core i5" }, available: true },
   { shop: 1, name: "Dell Latitude 5420", brand: "Dell", model: "Latitude 5420", priceEtb: 38000, condition: "used", specs: { ramGb: 8, storageGb: 256, cpu: "Core i5" }, available: true },
   { shop: 2, name: "HP EliteBook 840 G8", brand: "HP", model: "EliteBook 840 G8", priceEtb: 55000, condition: "refurbished", specs: { ramGb: 16, storageGb: 512, cpu: "Core i7" }, available: null },
   { shop: 0, name: "Acer Aspire 5", brand: "Acer", model: "Aspire 5", priceEtb: 33000, condition: "new", specs: { ramGb: 8, storageGb: 256, cpu: "Ryzen 5" }, available: true },
@@ -79,6 +85,9 @@ async function main() {
   });
 
   console.log(`Seeded ${shops.length} sample shops and ${laptops.length} sample laptops.`);
+  await backfill()
+    .then((done) => console.log(`Embedded ${done.products} products for search.`))
+    .catch((error: Error) => console.log(`Not embedded: ${error.message}. Run "npm run embed -w api" later.`));
   console.log("Seller sign-ins: seller-a@example.com, seller-b@example.com, seller-c@example.com");
   console.log(process.env.SEED_SELLER_PASSWORD ? "Password: the value of SEED_SELLER_PASSWORD" : `Password for this seed: ${password}`);
 }

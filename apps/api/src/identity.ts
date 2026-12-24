@@ -68,10 +68,14 @@ export async function signIn(email: string, password: string, response: Response
   const matches = await passwordMatches(password, seller?.passwordHash ?? (await decoyHash));
   if (!seller || !matches) throw new HttpError(401, "Email or password is incorrect");
 
+  await startSession(seller.id, response);
+}
+
+export async function startSession(sellerId: string, response: Response) {
   const token = crypto.randomBytes(32).toString("base64url");
   await prisma.sellerSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   await prisma.sellerSession.create({
-    data: { tokenHash: sha256(token), sellerId: seller.id, expiresAt: new Date(Date.now() + SESSION_MS) },
+    data: { tokenHash: sha256(token), sellerId, expiresAt: new Date(Date.now() + SESSION_MS) },
   });
   response.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_MS });
 }

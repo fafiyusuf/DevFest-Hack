@@ -33,13 +33,13 @@ describe("structured requests", () => {
   it("lets the model correct a rejected answer once", async () => {
     const generateJson = vi.fn().mockResolvedValueOnce('{"answer":"bad"}').mockResolvedValueOnce('{"answer":"good"}');
     const check = (output: { answer: string }) => (output.answer === "bad" ? "It was bad." : null);
-    await expect(runStructured({ generateJson }, { system: "", input: "q", schema, check })).resolves.toEqual({ answer: "good" });
+    await expect(runStructured({ generateJson, chat: vi.fn() }, { system: "", input: "q", schema, check })).resolves.toEqual({ answer: "good" });
     expect(generateJson.mock.calls[1][0].input).toContain("It was bad.");
   });
 
   it("fails instead of returning an answer that breaks the rules", async () => {
     const generateJson = vi.fn().mockResolvedValue("not json");
-    await expect(runStructured({ generateJson }, { system: "", input: "q", schema })).rejects.toThrow(AiError);
+    await expect(runStructured({ generateJson, chat: vi.fn() }, { system: "", input: "q", schema })).rejects.toThrow(AiError);
     expect(generateJson).toHaveBeenCalledTimes(2);
     await expect(runStructured(null, { system: "", input: "q", schema })).rejects.toThrow("GEMINI_API_KEY");
   });
@@ -56,7 +56,7 @@ describe("structured requests", () => {
       });
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const provider = new GeminiProvider("key", "test-model", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    const provider = new GeminiProvider("key", "test-model", "quick-model", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
     await expect(runStructured(provider, { system: "rules", input: "question", schema })).resolves.toEqual({ answer: "hi" });
     server.close();
     expect(received.url).toContain("test-model:generateContent");
