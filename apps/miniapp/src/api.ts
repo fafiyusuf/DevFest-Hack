@@ -70,6 +70,14 @@ function demoShopperId() {
   return id;
 }
 
+// In dev, Vite proxies /api to VITE_API_URL so calls stay same-origin (no CORS, works over tunnels).
+const API_ORIGIN = import.meta.env.DEV
+  ? ""
+  : (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "").replace(/\/api$/, "");
+
+/** Resolves backend-relative /api/... asset URLs against VITE_API_URL when built for another origin. */
+export const apiAssetUrl = (url: string) => (url.startsWith("/api/") ? `${API_ORIGIN}${url}` : url);
+
 // The server explains errors in English for developers. People see these, in their language.
 const ERRORS: Record<number, TextKey> = { 401: "error.signIn", 404: "error.notFound", 409: "error.duplicateOrder", 429: "error.busy", 503: "error.ai" };
 
@@ -77,7 +85,7 @@ async function call<T>(path: string, options: { body?: unknown; method?: string;
   if (isPreview) throw new Error(t("error.preview"));
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_ORIGIN}/api${path}`, {
       method: options.method ?? (options.body === undefined ? "GET" : "POST"),
       headers: {
         ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),

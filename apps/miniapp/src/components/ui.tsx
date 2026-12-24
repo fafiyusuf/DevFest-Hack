@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { availabilityLabel, isIllustrative, orderLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
+import { apiAssetUrl } from "../api";
 import { useShared } from "../nav";
 
 export function TopBar({ title, children }: { title: string; children?: ReactNode }) {
@@ -27,7 +28,7 @@ export function ProductImage({ product, className = "" }: { product: { name: str
     );
   }
   const alt = isIllustrative(product.imageUrl) ? `${product.name}. ${t("common.illustrative")}` : product.name;
-  return <img src={product.imageUrl} alt={alt} loading="lazy" className={`object-cover ${className}`} />;
+  return <img src={apiAssetUrl(product.imageUrl)} alt={alt} loading="lazy" className={`object-cover ${className}`} />;
 }
 
 export function SampleTag({ className = "" }: { className?: string }) {
