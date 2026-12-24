@@ -69,7 +69,7 @@ A shop opened from the Mini App is connected already.
 
 To import from a shop's public channel, the owner adds the bot to the channel as an administrator and enters the channel's name under Sell, Channel. The server checks with Telegram that both the person and the bot are administrators. New and edited posts then wait for review. Older posts are not imported, and Telegram does not report deleted ones.
 
-The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` to open the dashboard.
+The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` or the button in the Sell tab to open the dashboard.
 
 ## One server for everything
 
@@ -79,6 +79,8 @@ NODE_ENV=production npm start
 ```
 
 The API then serves the shopper app at `/` and the seller dashboard at `/seller/`. Production sign-in cookies need HTTPS. Behind a hosting platform's proxy, set `TRUST_PROXY=1`.
+
+If the API is hosted on Render without Docker, its build also builds the dashboard and serves it at `/seller/` on the Render address.
 
 Or with Docker:
 

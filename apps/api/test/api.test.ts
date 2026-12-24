@@ -571,6 +571,49 @@ describe("selling from Telegram", () => {
     expect((await call("/seller/login", { body: { email: `telegram:${body.shop.id}`, password: "x" } })).status).toBe(401);
   });
 
+  it("opens the dashboard from the Mini App with a link that works once", async () => {
+    expect((await call("/merchant/dashboard-link", { method: "POST" })).status).toBe(401);
+    expect((await call("/merchant/dashboard-link", { as: hana, method: "POST" })).status).toBe(403);
+    const { status, body } = await call("/merchant/dashboard-link", { as: sara, method: "POST" });
+    expect(status).toBe(201);
+    const token = body.url.split("/seller/#login/")[1];
+    const cookie = (await call("/seller/login-link", { body: { token } })).headers.get("set-cookie")!.split(";")[0];
+    // The same shop, so both apps show the same products.
+    expect((await call("/seller/products", { cookie })).body).toEqual((await call("/seller/products", { as: sara })).body);
+    expect((await call("/seller/login-link", { body: { token } })).status).toBe(401);
+  });
+
+  it("lets the owner set an email and password for the dashboard, and never joins another account", async () => {
+    const account = { email: " Sara@Example.com ", password: "a long password" };
+    expect((await call("/merchant/account", { as: hana, method: "PUT", body: account })).status).toBe(403);
+    expect((await call("/merchant/account", { as: sara, method: "PUT", body: { ...account, password: "short" } })).status).toBe(400);
+    expect((await call("/merchant/account", { as: sara, method: "PUT", body: { ...account, email: "a@example.com" } })).status).toBe(422);
+    expect((await call("/seller/login", { body: { email: "a@example.com", password: account.password } })).status).toBe(401);
+
+    expect((await call("/merchant/account", { as: sara, method: "PUT", body: account })).body).toEqual({ email: "sara@example.com" });
+    const cookie = (await call("/seller/login", { body: { email: "sara@example.com", password: account.password } })).headers.get("set-cookie")!.split(";")[0];
+    expect((await call("/seller/me", { cookie })).body).toMatchObject({ email: "sara@example.com", shop: { name: "Sara Computers" } });
+    expect((await call("/merchant/me", { as: sara })).body.email).toBe("sara@example.com");
+
+    // A new password signs out everyone who used the old one.
+    await call("/merchant/account", { as: sara, method: "PUT", body: { ...account, password: "another password" } });
+    expect((await call("/seller/me", { cookie })).status).toBe(401);
+    expect((await call("/seller/login", { body: account })).status).toBe(401);
+  });
+
+  it("asks for the email and password while opening a shop, and opens nothing when the email is taken", async () => {
+    const liya = signedInitData(701, "Liya");
+    const body = { ...shop, name: "Liya Phones", account: { email: "sara@example.com", password: "liya password" } };
+    expect((await call("/merchant/shops", { as: liya, body })).status).toBe(422);
+    expect((await call("/merchant/me", { as: liya })).body.shop).toBeNull();
+    const created = await call("/merchant/shops", { as: liya, body: { ...body, account: { ...body.account, email: "liya@example.com" } } });
+    expect(created.status).toBe(201);
+    expect(JSON.stringify(created.body)).not.toContain("liya@example.com");
+    const cookie = (await call("/seller/login", { body: { email: "liya@example.com", password: "liya password" } })).headers.get("set-cookie")!.split(";")[0];
+    expect((await call("/seller/me", { cookie })).body.shop.name).toBe("Liya Phones");
+    await prisma.shop.delete({ where: { id: created.body.id } });
+  });
+
   it("connects a public channel only for its administrator, with the bot inside", async () => {
     let bot = "left";
     let person = "member";

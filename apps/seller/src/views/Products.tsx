@@ -189,7 +189,7 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
 
 export default function Products({ readOnly = false }: { readOnly?: boolean }) {
   const { message } = App.useApp();
-  const products = useLoad(api.products, "products");
+  const products = useLoad(api.products, "products", 10_000);
   const refreshCounts = useContext(SessionContext)?.refreshCounts;
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Product | "new" | null>(null);

@@ -1,10 +1,13 @@
+import { existsSync } from "node:fs";
 import { Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { uploadsConfigured } from "../cloudinary.js";
 import { prisma } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
-import { requireOwner, requireSeller, requireShopper } from "../identity.js";
+import { env } from "../env.js";
+import { accountInput, hashPassword, isTaken, isTelegramOnly, requireOwner, requireSeller, requireShopper, saveAccount } from "../identity.js";
+import { createLinkToken } from "../links.js";
 import { writeLimit } from "../limits.js";
 import { createProduct, productInput, updateProduct } from "../products.js";
 import { connectChannel, verifyChannel } from "../telegram/channel.js";
@@ -12,8 +15,10 @@ import { telegram } from "../telegram/client.js";
 import { storePhoto } from "../telegram/snap.js";
 import { shopInput, shopSelect } from "./seller.js";
 
-const newShop = shopInput.omit({ agentEnabled: true, description: true });
+const newShop = shopInput.omit({ agentEnabled: true, description: true }).extend({ account: accountInput.nullish() });
 const OPEN = ["review", "changed"];
+// A dashboard at another address is trusted. One on this server must have been built.
+const dashboardReady = Boolean(process.env.SELLER_URL) || existsSync(new URL("../../../seller/dist/index.html", import.meta.url));
 
 /** Joining as a seller from Telegram, and importing from the shop's own channel. Products, orders and questions use /api/seller. */
 export function merchantRoutes() {
@@ -23,25 +28,28 @@ export function merchantRoutes() {
   router.get("/me", async (request, response) => {
     const member = await prisma.shopMember.findUnique({
       where: { telegramUserId: request.shopper!.id },
-      include: { shop: { select: { ...shopSelect, channel: { select: { username: true, title: true, connectedAt: true } }, _count: { select: { imports: { where: { status: { in: OPEN } } } } } } } },
+      include: { shop: { select: { ...shopSelect, sellers: { select: { email: true }, orderBy: { createdAt: "asc" }, take: 1 }, channel: { select: { username: true, title: true, connectedAt: true } }, _count: { select: { imports: { where: { status: { in: OPEN } } } } } } } },
     });
     const botUsername = (await telegram.client?.botUsername().catch(() => null)) ?? null;
     if (!member) return void response.json({ shop: null, botUsername });
-    const { channel, _count, ...shop } = member.shop;
-    response.json({ shop, role: member.role, channel, imports: _count.imports, uploadsConfigured: uploadsConfigured(), botUsername });
+    const { channel, _count, sellers, ...shop } = member.shop;
+    const email = member.role === "owner" && sellers[0] && !isTelegramOnly(sellers[0].email) ? sellers[0].email : null;
+    response.json({ shop, role: member.role, email, channel, imports: _count.imports, uploadsConfigured: uploadsConfigured(), botUsername });
   });
 
   router.post("/shops", writeLimit, async (request, response) => {
-    const data = parse(newShop, request.body);
+    const { account, ...data } = parse(newShop, request.body);
     const telegramUserId = request.shopper!.id;
+    const sellers = account ? { create: { email: account.email, passwordHash: await hashPassword(account.password) } } : undefined;
     try {
       const shop = await prisma.shop.create({
         // A browser demo shopper has no Telegram chat to write to.
-        data: { ...data, ownerTelegramId: /^\d+$/.test(telegramUserId) ? telegramUserId : null, members: { create: { telegramUserId } } },
+        data: { ...data, ownerTelegramId: /^\d+$/.test(telegramUserId) ? telegramUserId : null, members: { create: { telegramUserId } }, sellers },
         select: shopSelect,
       });
       response.status(201).json(shop);
     } catch (error) {
+      if (isTaken(error, "email") && !(await prisma.shopMember.findUnique({ where: { telegramUserId } }))) throw new HttpError(422, "This email already has an account");
       // The membership key allows one shop per account, so a double tap cannot open two.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new HttpError(409, "This Telegram account already has a shop");
       throw error;
@@ -49,6 +57,18 @@ export function merchantRoutes() {
   });
 
   router.use(requireSeller);
+
+  router.put("/account", requireOwner, writeLimit, async (request, response) => {
+    const account = parse(accountInput, request.body);
+    await saveAccount(request.seller!.shopId, account);
+    response.json({ email: account.email });
+  });
+
+  /** Opens the dashboard already signed in to this shop. The link works once, for fifteen minutes. */
+  router.post("/dashboard-link", requireOwner, writeLimit, async (request, response) => {
+    if (!env.sellerUrl || !dashboardReady) throw new HttpError(503, "The dashboard address is not set up");
+    response.status(201).json({ url: `${env.sellerUrl}#login/${await createLinkToken(request.seller!.shopId, "login")}` });
+  });
 
   router.post("/channel", requireOwner, writeLimit, async (request, response) => {
     const { username } = parse(z.object({ username: z.string().trim().transform((value) => value.replace(/^(https?:\/\/)?t\.me\/|^@/i, "").replace(/\/$/, "")).pipe(z.string().regex(/^[a-z]\w{3,31}$/i)) }), request.body);

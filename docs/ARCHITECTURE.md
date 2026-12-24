@@ -57,7 +57,7 @@ The conversation, open questions, pending orders and every agent step are stored
 
 ## Selling from Telegram
 
-The Mini App sends Telegram's signed `initData` with every request. The server checks the signature, looks up the account in `ShopMember` and takes the shop from there, so a request cannot name another shop. Email accounts are linked only by opening a one-time link from the dashboard, never by a matching name.
+The Mini App sends Telegram's signed `initData` with every request. The server checks the signature, looks up the account in `ShopMember` and takes the shop from there, so a request cannot name another shop. An email account made in the dashboard is linked only by opening a one-time link from there, never by a matching name or email. A seller can set an email and password for the dashboard in the Mini App, and an email that is already used is refused. Both apps read and write the same shop, so there is nothing to copy between them.
 
 ```mermaid
 flowchart LR

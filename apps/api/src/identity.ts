@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
+import { Prisma } from "@prisma/client";
 import type { CookieOptions, Request, RequestHandler, Response } from "express";
+import { z } from "zod";
 import { verifyInitData } from "./auth.js";
 import { prisma } from "./db.js";
 import { env, isProduction } from "./env.js";
@@ -70,6 +72,30 @@ export async function signIn(email: string, password: string, response: Response
   if (!seller || !matches || isTelegramOnly(email)) throw new HttpError(401, "Email or password is incorrect");
 
   await startSession(seller.id, response);
+}
+
+export const accountInput = z.object({
+  email: z.string().trim().toLowerCase().max(200).pipe(z.email()),
+  password: z.string().min(8).max(200),
+});
+
+export const isTaken = (error: unknown, field: string) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && String(error.meta?.target).includes(field);
+
+/** Sets the email and password of the shop's own dashboard account. An email used by another account is refused, never joined. */
+export async function saveAccount(shopId: string, { email, password }: z.infer<typeof accountInput>) {
+  const { id } = await sellerForShop(shopId);
+  const passwordHash = await hashPassword(password);
+  try {
+    // Anyone signed in with the old password has to sign in again.
+    await prisma.$transaction([
+      prisma.seller.update({ where: { id }, data: { email, passwordHash } }),
+      prisma.sellerSession.deleteMany({ where: { sellerId: id } }),
+    ]);
+  } catch (error) {
+    if (isTaken(error, "email")) throw new HttpError(422, "This email already has an account");
+    throw error;
+  }
 }
 
 export async function startSession(sellerId: string, response: Response) {
