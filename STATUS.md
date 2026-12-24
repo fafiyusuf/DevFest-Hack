@@ -69,7 +69,7 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | 9 | Loading, empty, error and offline states | Partial | Built. Offline was not tried in a browser |
 | 10 | Deployed | Missing | `Dockerfile` builds, and the container serves the API and both apps locally. Needs a host |
 | 10 | Real catalogues from 2 or 3 shops | Missing | All listings are sample data |
-| 12 | Public repo, README | Partial | On branch `divas-agent-rag`. The latest commit is not pushed, and nothing is merged into `main` |
+| 12 | Public repo, README | Partial | On branch `divas-agent-rag`. The first six commits are merged into `main`, the Telegram selling work is not yet |
 | 12 | Architecture, one page, AI usage, data and cost, demo script | Done | `docs/` |
 | 12 | One real AI mistake | Done | `AI_MISTAKES.md` |
 | 12 | Backup video | Missing | Team |
