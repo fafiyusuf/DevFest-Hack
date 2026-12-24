@@ -1,1 +1,14 @@
-@import "tailwindcss";
+/* Ant Design sits below the utilities, so Tailwind classes can adjust it and plain links. */
+@layer theme, base, antd, components, utilities;
+@import "../../shared/theme.css";
+
+@utility panel {
+  @apply rounded-card border border-line bg-surface;
+}
+
+/* Whole rows and menu items are links here, so links take the text colour around them. */
+@layer components {
+  a {
+    color: inherit;
+  }
+}

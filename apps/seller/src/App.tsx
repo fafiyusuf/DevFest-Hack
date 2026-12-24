@@ -1,113 +1,178 @@
-import { useEffect, useState } from "react";
-import { Alert, Card, Image, Table, Tag, Typography, type TableProps } from "antd";
-import { getProducts, type Product } from "./products";
+import { Badge, Button, Drawer } from "antd";
+import { Bot, ChartColumn, LayoutDashboard, LogOut, Menu, MessagesSquare, Package, ReceiptText, Settings, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLoad } from "../../shared/useLoad";
+import { api, ApiError, isPreview, type Me } from "./api";
+import { href, readHash, SessionContext, type Page, type Session } from "./nav";
+import { Loaded, SampleTag } from "./ui";
+import Agent from "./views/Agent";
+import Analytics from "./views/Analytics";
+import Enquiries from "./views/Enquiries";
+import Login from "./views/Login";
+import Orders from "./views/Orders";
+import Overview from "./views/Overview";
+import Products from "./views/Products";
+import ShopSettings from "./views/ShopSettings";
 
-const columns: TableProps<Product>["columns"] = [
-  {
-    title: "Image",
-    dataIndex: "imageUrl",
-    key: "imageUrl",
-    render: (_value: unknown, product: Product) =>
-      product.imageUrl ? (
-        <div className="flex flex-col items-start gap-1">
-          <Image
-            src={product.imageUrl}
-            alt={product.isSample ? `Illustrative image for ${product.name}` : product.name}
-            width={68}
-            height={52}
-            className="rounded object-cover"
-            preview={false}
-          />
-          {product.isSample && <span className="text-[10px] text-slate-500">Illustrative</span>}
-        </div>
-      ) : (
-        <Typography.Text type="secondary">No image</Typography.Text>
-      ),
-  },
-  {
-    title: "Product",
-    dataIndex: "name",
-    key: "name",
-    render: (_value: unknown, product: Product) => (
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{product.name}</span>
-        {product.isSample && <Tag color="gold">Sample data</Tag>}
-      </div>
-    ),
-  },
-  { title: "Shop", dataIndex: ["shop", "name"], key: "shop" },
-  {
-    title: "Price",
-    dataIndex: "priceEtb",
-    key: "priceEtb",
-    align: "right",
-    render: (_value: unknown, product: Product) => `${product.priceEtb.toLocaleString()} ETB`,
-  },
-  {
-    title: "Condition",
-    dataIndex: "condition",
-    key: "condition",
-    render: (_value: unknown, product: Product) => <span className="capitalize">{product.condition}</span>,
-  },
-  {
-    title: "Availability",
-    dataIndex: "available",
-    key: "available",
-    render: (_value: unknown, product: Product) =>
-      product.available === null ? (
-        <Tag>Unknown</Tag>
-      ) : product.available ? (
-        <Tag color="green">Available</Tag>
-      ) : (
-        <Tag color="red">Unavailable</Tag>
-      ),
-  },
+const NAV: { page: Page; label: string; icon: LucideIcon }[] = [
+  { page: "overview", label: "Overview", icon: LayoutDashboard },
+  { page: "products", label: "Products", icon: Package },
+  { page: "enquiries", label: "Enquiries", icon: MessagesSquare },
+  { page: "orders", label: "Orders", icon: ReceiptText },
+  { page: "agent", label: "AI Business Agent", icon: Bot },
+  { page: "analytics", label: "Analytics", icon: ChartColumn },
+  { page: "settings", label: "Shop Settings", icon: Settings },
 ];
 
-export default function App() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+function Brand() {
+  return (
+    <p className="flex items-baseline gap-2 text-[17px] font-bold">
+      Gebeya AI <span className="text-sm font-medium opacity-80" lang="am">ገበያ</span>
+    </p>
+  );
+}
+
+function Navigation({ me, page, counts, onLogout }: { me: Me; page: Page; counts: Partial<Record<Page, number>>; onLogout: () => void }) {
+  return (
+    <div className="flex h-full flex-col bg-forest-deep text-ivory">
+      <div className="px-5 pt-5 pb-4">
+        <Brand />
+      </div>
+      <div className="tibeb" />
+      <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+        {NAV.map(({ page: target, label, icon: Icon }) => {
+          const active = page === target;
+          return (
+            <a
+              key={target}
+              href={href(target)}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-10 items-center gap-3 rounded-control px-3 text-[15px] ${active ? "bg-ivory font-semibold text-forest-deep" : "hover:bg-forest"}`}
+            >
+              <Icon size={18} />
+              <span className="flex-1">{label}</span>
+              {Boolean(counts[target]) && (
+                <span className="min-w-6 rounded-full bg-[#d9a441] px-1.5 text-center text-[13px] font-bold text-forest-deep">{counts[target]}</span>
+              )}
+            </a>
+          );
+        })}
+      </nav>
+      <div className="border-t border-forest px-5 py-4">
+        <p className="font-semibold">{me.shop.name}</p>
+        <p className="truncate text-[13px] opacity-80">{me.email}</p>
+        <button type="button" onClick={onLogout} className="mt-2 flex min-h-9 items-center gap-2 text-sm opacity-90 hover:opacity-100">
+          <LogOut size={16} /> Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Workspace({ me, onMe, onLogout }: { me: Me; onMe: (me: Me) => void; onLogout: () => void }) {
+  const [{ page, id }, setPlace] = useState(readHash);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const stats = useLoad(api.stats, "stats", 10_000);
+  const refreshCounts = stats.reload;
 
   useEffect(() => {
-    const controller = new AbortController();
-    getProducts(controller.signal)
-      .then(setProducts)
-      .catch((cause: unknown) => {
-        if (cause instanceof Error && cause.name !== "AbortError") setError("Could not load products. Please try again.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
+    const onHash = () => {
+      setPlace(readHash());
+      setMenuOpen(false);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 py-8">
-        <header className="mb-6">
-          <p className="text-sm font-semibold tracking-widest text-violet-700 uppercase">Gebeya AI</p>
-          <h1 className="mt-2 text-3xl font-bold">Seller dashboard</h1>
-          <Typography.Text type="secondary">Product listings · Read only</Typography.Text>
-          {new URLSearchParams(window.location.search).has("demo") && (
-            <p className="mt-2 text-sm font-medium text-amber-800">Offline sample preview</p>
-          )}
-        </header>
+  const session = useMemo<Session>(
+    () => ({ ...me, refreshCounts: () => void refreshCounts(), updateShop: (shop) => onMe({ ...me, shop }) }),
+    [me, onMe, refreshCounts],
+  );
+  const counts = { enquiries: stats.data?.needsSeller, orders: stats.data?.openOrders };
+  const navigation = <Navigation me={me} page={page} counts={counts} onLogout={onLogout} />;
 
-        {error && <Alert type="error" showIcon message={error} className="mb-4" />}
-        <Card title="Products" extra={<Typography.Text type="secondary">{products.length} listings</Typography.Text>}>
-          <Table<Product>
-            columns={columns}
-            dataSource={products}
-            rowKey="id"
-            loading={loading}
-            locale={{ emptyText: "No products found." }}
-            pagination={{ pageSize: 8, hideOnSinglePage: true }}
-            scroll={{ x: 850 }}
-          />
-        </Card>
-        <footer className="pt-8 text-center text-xs text-slate-500">Built by Divas</footer>
+  return (
+    <SessionContext value={session}>
+      <div className="min-h-dvh lg:pl-60">
+        <aside className="fixed inset-y-0 left-0 hidden w-60 lg:block">{navigation}</aside>
+        <div className="flex h-14 items-center gap-2 bg-forest-deep px-2 text-ivory lg:hidden">
+          <button type="button" aria-label="Open menu" onClick={() => setMenuOpen(true)} className="grid size-11 place-items-center">
+            <Badge dot={Boolean(counts.enquiries || counts.orders)} offset={[2, 0]}>
+              <Menu size={22} className="text-ivory" />
+            </Badge>
+          </button>
+          <Brand />
+        </div>
+        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} placement="left" size={260} closable={false} styles={{ body: { padding: 0 } }} aria-label="Menu">
+          {navigation}
+        </Drawer>
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+          {me.shop.isSample && (
+            <p className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
+              <SampleTag /> This is a fictional shop with sample listings.
+            </p>
+          )}
+          {page === "overview" && <Overview stats={stats} />}
+          {page === "products" && <Products />}
+          {page === "enquiries" && <Enquiries selectedId={id} />}
+          {page === "orders" && <Orders />}
+          {page === "agent" && <Agent stats={stats.data} />}
+          {page === "analytics" && <Analytics stats={stats} />}
+          {page === "settings" && <ShopSettings />}
+        </main>
       </div>
+    </SessionContext>
+  );
+}
+
+function Preview() {
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      <p className="mb-5 rounded-control bg-gold-tint px-3 py-2.5 text-gold">Offline sample preview. Listings are read only.</p>
+      <Products readOnly />
     </main>
   );
+}
+
+function SignedIn() {
+  const load = useLoad<Me | null>(
+    () =>
+      api.me().catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) return null;
+        throw error;
+      }),
+    "me",
+  );
+  const { setData, reload } = load;
+
+  useEffect(() => {
+    const onSignedOut = () => setData(null);
+    window.addEventListener("signed-out", onSignedOut);
+    return () => window.removeEventListener("signed-out", onSignedOut);
+  }, [setData]);
+
+  const logout = useCallback(async () => {
+    await api.logout().catch(() => {});
+    window.location.hash = "";
+    void reload();
+  }, [reload]);
+
+  if (load.error) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-4 text-center">
+        <div>
+          <p className="font-semibold">{load.error}</p>
+          <Button className="mt-3" onClick={reload}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return <Loaded from={load}>{(me) => (me ? <Workspace me={me} onMe={setData} onLogout={logout} /> : <Login onSignedIn={reload} />)}</Loaded>;
+}
+
+export default function App() {
+  return isPreview ? <Preview /> : <SignedIn />;
 }
