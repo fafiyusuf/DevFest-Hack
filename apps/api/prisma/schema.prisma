@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Shop {
+  id       String    @id @default(cuid())
+  name     String
+  location String?
+  isSample Boolean   @default(false)
+  products Product[]
+}
+
+model Product {
+  id          String         @id @default(cuid())
+  shopId      String
+  shop        Shop           @relation(fields: [shopId], references: [id])
+  name        String
+  category    String
+  brand       String?
+  model       String?
+  priceEtb    Int
+  condition   String
+  specs       Json           @default("{}")
+  description String?
+  imageUrl    String?
+  available   Boolean?
+  sourceUrl   String?
+  isSample    Boolean        @default(false)
+  updatedAt   DateTime       @updatedAt
+  orders      OrderRequest[]
+}
+
+model OrderRequest {
+  id             String   @id @default(cuid())
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id])
+  telegramUserId String
+  quantity       Int      @default(1)
+  message        String?
+  status         String   @default("pending")
+  createdAt      DateTime @default(now())
+}
