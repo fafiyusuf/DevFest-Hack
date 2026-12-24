@@ -20,6 +20,7 @@ type TelegramWebApp = {
   themeParams?: Record<string, string | undefined>;
   colorScheme?: "light" | "dark";
   openTelegramLink(url: string): void;
+  openLink(url: string): void;
   requestWriteAccess?(done?: (allowed: boolean) => void): void;
   HapticFeedback: { notificationOccurred(type: "success" | "error"): void };
 };
@@ -101,6 +102,13 @@ export function shareLink(link: string, text: string) {
   const url = `https://t.me/share/url?${new URLSearchParams({ url: link, text })}`;
   if (active?.isVersionAtLeast("6.1")) active.openTelegramLink(url);
   else window.open(url, "_blank", "noopener");
+}
+
+/** Opens a page in the phone's own browser, outside Telegram. */
+export function openPage(url: string) {
+  if (active) active.openLink(url);
+  // Set here instead of opening a tab, which browsers block after a request.
+  else window.location.assign(url);
 }
 
 /** Opens a post in its public channel. */

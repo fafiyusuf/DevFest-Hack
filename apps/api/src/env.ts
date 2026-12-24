@@ -24,7 +24,8 @@ export const env = {
   // Public HTTPS address of the shopper app. The bot's buttons need it.
   appUrl: (process.env.APP_URL ?? "").replace(/\/$/, ""),
   // The dashboard. In production the API serves it under the same address.
-  sellerUrl: process.env.SELLER_URL || (process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, "")}/seller/` : ""),
+  // On Render, APP_URL is the Mini App on Vercel, which has no dashboard, so Render's own address comes first.
+  sellerUrl: process.env.SELLER_URL || [process.env.RENDER_EXTERNAL_URL, process.env.APP_URL].filter(Boolean).map((url) => `${url!.replace(/\/$/, "")}/seller/`)[0] || "",
   webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET ?? "",
   // Fetches bot messages without a public address. For local work and laptop demos.
   telegramPolling: flag(process.env.TELEGRAM_POLLING),

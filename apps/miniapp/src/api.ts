@@ -62,12 +62,15 @@ export type Merchant =
   | {
       shop: SellerShop;
       role: "owner" | "staff";
+      /** The dashboard sign-in, or null when none was set. */
+      email: string | null;
       channel: { username: string; title: string; connectedAt: string } | null;
       imports: number;
       uploadsConfigured: boolean;
       botUsername: string | null;
     };
-export type NewShop = Pick<SellerShop, "name" | "location" | "phone" | "openingHours" | "deliveryPolicy" | "paymentPolicy" | "returnPolicy" | "ownerLanguage">;
+export type Account = { email: string; password: string };
+export type NewShop = Pick<SellerShop, "name" | "location" | "phone" | "openingHours" | "deliveryPolicy" | "paymentPolicy" | "returnPolicy" | "ownerLanguage"> & { account: Account };
 /** A channel post waiting for the seller. A field the post does not state is null. */
 export type ImportCandidate = {
   id: string;
@@ -166,7 +169,9 @@ const sell = <T>(path: string, options: Options = {}) => call<T>(path, { ...opti
 /** Selling from inside Telegram. The server finds the shop from the signed account, so no shop is ever named here. */
 export const merchant = {
   me: () => sell<Merchant>("/merchant/me"),
-  openShop: (body: NewShop) => sell<SellerShop>("/merchant/shops", { body, errors: { 409: "sell.oneShop" } }),
+  openShop: (body: NewShop) => sell<SellerShop>("/merchant/shops", { body, errors: { 409: "sell.oneShop", 422: "sell.emailTaken" } }),
+  saveAccount: (body: Account) => sell<{ email: string }>("/merchant/account", { method: "PUT", body, errors: { 400: "sell.accountCheck", 422: "sell.emailTaken" } }),
+  dashboardLink: () => sell<{ url: string }>("/merchant/dashboard-link", { method: "POST", errors: { 503: "bot.noAddress" } }),
   saveShop: (body: SellerShop) => sell<SellerShop>("/seller/shop", { method: "PUT", body }),
   products: () => sell<SellerProduct[]>("/seller/products"),
   createProduct: (body: ProductInput) => sell<BaseProduct>("/seller/products", { body }),

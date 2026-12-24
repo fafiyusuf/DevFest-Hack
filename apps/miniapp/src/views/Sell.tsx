@@ -1,13 +1,13 @@
-import { MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Store } from "lucide-react";
+import { ChartColumn, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Store } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { etb, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
 import type { SellerOrder } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
-import { merchant, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
+import { merchant, type Account, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
 import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
-import { askToMessage, shareLink } from "../telegram";
+import { askToMessage, openPage, shareLink } from "../telegram";
 import ShopOpening, { loadRibbon } from "./ShopOpening";
 
 type Open = Extract<Merchant, { role: string }>;
@@ -107,6 +107,82 @@ const POLICIES: { name: "deliveryPolicy" | "paymentPolicy" | "returnPolicy"; lab
   { name: "returnPolicy", label: "s.set.returns", hint: "s.set.returnsHint" },
 ];
 
+const accountFrom = (form: FormData): Account => ({ email: String(form.get("email") ?? "").trim(), password: String(form.get("password") ?? "") });
+
+function AccountFields({ email }: { email?: string | null }) {
+  return (
+    <fieldset className="space-y-4">
+      <legend className="font-semibold">{t("sell.account")}</legend>
+      <p id="account-hint" className="-mt-3 text-[13px] text-muted">
+        {t("sell.accountHint")}
+      </p>
+      <Labelled label={t("s.login.email")}>
+        <input name="email" type="email" required maxLength={200} defaultValue={email ?? ""} autoComplete="username" autoCapitalize="none" className="field" />
+      </Labelled>
+      <Labelled label={t("s.login.password")}>
+        <input name="password" type="password" required minLength={8} maxLength={200} autoComplete="new-password" aria-describedby="account-hint" className="field" />
+      </Labelled>
+    </fieldset>
+  );
+}
+
+function AccountForm({ email }: { email: string | null }) {
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState(false);
+  return (
+    <form
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        setSaved(false);
+        if (!(await run(() => merchant.saveAccount(accountFrom(new FormData(form)))))) return;
+        setSaved(true);
+        (form.elements.namedItem("password") as HTMLInputElement).value = "";
+      }}
+      className="mt-8 space-y-4 border-t border-line pt-6"
+    >
+      <AccountFields email={email} />
+      {error && <ErrorNote message={error} />}
+      {saved && (
+        <p role="status" className="text-sm font-medium text-emerald">
+          {t("sell.accountSaved")}
+        </p>
+      )}
+      <button type="submit" disabled={busy} className="btn-secondary w-full">
+        {t("sell.accountSave")}
+      </button>
+    </form>
+  );
+}
+
+function DashboardLink() {
+  const { busy, error, run } = useAction();
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void run(async () => openPage((await merchant.dashboardLink()).url))}
+        className="panel mt-3 mb-4 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-forest-tint text-forest">
+          <ChartColumn size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block leading-snug font-semibold">{t("sell.dashboard")}</span>
+          <span className="block text-[13px] text-muted">{t("sell.dashboardText")}</span>
+        </span>
+        <ExternalLink size={18} className="shrink-0 text-muted" />
+      </button>
+      {error && (
+        <div className="mb-4">
+          <ErrorNote message={error} />
+        </div>
+      )}
+    </>
+  );
+}
+
 function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, channelProblem: string) => void }) {
   const { busy, error, run } = useAction();
   const { shop } = me;
@@ -124,12 +200,13 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, c
       returnPolicy: text("returnPolicy"),
     };
     const channel = text("channel");
+    const account = accountFrom(form);
     let problem = "";
     const saved = await run(async () => {
       if (shop) return merchant.saveShop({ ...shop, ...values });
       // The bot sends requests and questions to this account.
       await askToMessage();
-      await merchant.openShop({ ...values, phone: null, ownerLanguage: document.documentElement.lang as Language });
+      await merchant.openShop({ ...values, account, phone: null, ownerLanguage: document.documentElement.lang as Language });
       // The shop is open by now, so a channel that cannot be connected yet must not look like a failed shop.
       if (channel) await merchant.connectChannel(channel).catch((cause: unknown) => (problem = cause instanceof Error ? cause.message : t("error.generic")));
     });
@@ -144,6 +221,7 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, c
       <Labelled label={t("s.set.location")}>
         <input name="location" maxLength={160} defaultValue={shop?.location ?? ""} className="field" />
       </Labelled>
+      {!shop && <AccountFields />}
       {!shop && (
         <div>
           <Labelled label={t("sell.channelOptional")}>
@@ -184,7 +262,12 @@ export function SellShop() {
       <main className="p-4">
         {!me.fresh && <Loading label={t("activity.loading")} />}
         {me.error && <ErrorNote message={me.error} onRetry={me.reload} />}
-        {me.fresh && me.data?.shop && <ShopForm me={me.data} onSaved={back} />}
+        {me.fresh && me.data?.shop && (
+          <>
+            <ShopForm me={me.data} onSaved={back} />
+            {me.data.role === "owner" && <AccountForm email={me.data.email} />}
+          </>
+        )}
       </main>
     </>
   );
@@ -199,7 +282,7 @@ const TABS: { tab: SellTab; label: TextKey }[] = [
 
 function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => void }) {
   const { go, replace } = useShared();
-  const products = useLoad(merchant.products, "seller-products");
+  const products = useLoad(merchant.products, "seller-products", 10_000);
   const orders = useLoad(merchant.orders, "seller-orders", 8000);
   const threads = useLoad(merchant.threads, "seller-threads", 8000);
   // Only what waits for the seller is counted.
@@ -220,6 +303,7 @@ function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => vo
           </button>
         )}
       </div>
+      {me.role === "owner" && <DashboardLink />}
       <Segments items={TABS.map(({ tab: id, label }) => ({ id, label: t(label), count: waiting[id] }))} active={tab} onChange={(name) => replace({ name: "sell", tab: name })} />
       <div className="pt-4">
         {tab === "products" && <Products from={products} me={me} />}
