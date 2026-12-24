@@ -4,6 +4,8 @@ Gebeya AI is a Telegram Mini App for browsing laptop listings, with a read-only 
 
 The Mini App and seller dashboard use React, Vite, and Tailwind CSS. The seller dashboard also uses Ant Design. The API uses Express, Prisma, and Neon PostgreSQL.
 
+The sample listings use three generated, unbranded laptop images. These are illustrative images, not photos of the exact listed models.
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+, npm, Git
@@ -29,6 +31,8 @@ npm run dev
 
 Open the Mini App at http://localhost:5173 and the seller dashboard at http://localhost:5174. The API listens at http://localhost:3000. Both frontends call the API through Vite's `/api` proxy. The seed command replaces existing shops, products, and order requests with 3 sample shops and 12 sample laptops.
 
+If you already seeded the database, run `npm run sample-images -w api` to add the illustrative image URLs to existing sample listings without replacing products.
+
 For a quick UI preview before Neon is ready, run `npm run dev` and open http://localhost:5173/?demo=1 and http://localhost:5174/?demo=1. This explicit offline preview shows four labeled sample listings and does not use the database.
 
 ## Telegram preview
@@ -37,4 +41,4 @@ Create a bot with BotFather and put its token in `apps/api/.env` as `BOT_TOKEN`.
 
 ## Current scope
 
-The API supports health, product listing and detail, and Telegram init-data verification. The Mini App searches sample products. The seller dashboard displays the same products in a read-only table. AI calls, image uploads, order flow, seller login, and deployment are not part of this checkpoint.
+The API supports health, product listing and detail, Telegram init-data verification, and static sample images. The Mini App searches sample products. The seller dashboard displays the same products in a read-only table. AI calls, seller image uploads, order flow, seller login, and deployment are not part of this checkpoint.

@@ -6,6 +6,7 @@ export type Product = {
   priceEtb: number;
   condition: string;
   available: boolean | null;
+  imageUrl: string | null;
   isSample: boolean;
   shop: { name: string };
 };

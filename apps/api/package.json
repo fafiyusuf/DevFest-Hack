@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx watch --env-file=.env src/index.ts",
     "seed": "tsx --env-file=.env prisma/seed.ts",
+    "sample-images": "tsx --env-file=.env prisma/applySampleImages.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

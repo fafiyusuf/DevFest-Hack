@@ -4,7 +4,18 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       {product.imageUrl ? (
-        <img src={product.imageUrl} alt={product.name} className="h-40 w-full object-cover" />
+        <div className="relative">
+          <img
+            src={product.imageUrl}
+            alt={product.isSample ? `Illustrative image for ${product.name}` : product.name}
+            className="h-40 w-full object-cover"
+          />
+          {product.isSample && (
+            <span className="absolute bottom-2 left-2 rounded bg-white/90 px-2 py-1 text-xs font-medium text-slate-700">
+              Illustrative image
+            </span>
+          )}
+        </div>
       ) : (
         <div className="flex h-32 items-center justify-center bg-violet-50 text-sm text-violet-700" role="img" aria-label="No product image">
           No image available

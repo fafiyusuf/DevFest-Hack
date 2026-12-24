@@ -28,7 +28,7 @@ model Product {
   condition   String
   specs       Json           @default("{}")
   description String?
-  imageUrl    String?
+  imageUrl    String?        // Cloudinary URL or illustrative sample image URL
   available   Boolean?
   sourceUrl   String?
   isSample    Boolean        @default(false)

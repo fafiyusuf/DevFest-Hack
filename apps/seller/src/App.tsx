@@ -1,8 +1,29 @@
 import { useEffect, useState } from "react";
-import { Alert, Card, Table, Tag, Typography, type TableProps } from "antd";
+import { Alert, Card, Image, Table, Tag, Typography, type TableProps } from "antd";
 import { getProducts, type Product } from "./products";
 
 const columns: TableProps<Product>["columns"] = [
+  {
+    title: "Image",
+    dataIndex: "imageUrl",
+    key: "imageUrl",
+    render: (_value: unknown, product: Product) =>
+      product.imageUrl ? (
+        <div className="flex flex-col items-start gap-1">
+          <Image
+            src={product.imageUrl}
+            alt={product.isSample ? `Illustrative image for ${product.name}` : product.name}
+            width={68}
+            height={52}
+            className="rounded object-cover"
+            preview={false}
+          />
+          {product.isSample && <span className="text-[10px] text-slate-500">Illustrative</span>}
+        </div>
+      ) : (
+        <Typography.Text type="secondary">No image</Typography.Text>
+      ),
+  },
   {
     title: "Product",
     dataIndex: "name",
@@ -82,7 +103,7 @@ export default function App() {
             loading={loading}
             locale={{ emptyText: "No products found." }}
             pagination={{ pageSize: 8, hideOnSinglePage: true }}
-            scroll={{ x: 760 }}
+            scroll={{ x: 850 }}
           />
         </Card>
         <footer className="pt-8 text-center text-xs text-slate-500">Built by Divas</footer>

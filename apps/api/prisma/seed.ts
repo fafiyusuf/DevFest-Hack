@@ -1,4 +1,5 @@
 import { PrismaClient, type Shop } from "@prisma/client";
+import { sampleImageUrl } from "./sampleImages.js";
 
 const prisma = new PrismaClient();
 
@@ -32,6 +33,7 @@ async function main() {
       ...laptop,
       shopId: shops[shop].id,
       category: "Laptop",
+      imageUrl: sampleImageUrl(laptop.model),
       isSample: true,
     })),
   });
