@@ -30,7 +30,7 @@ One Node.js server hosts the API, the Mini App at `/` and the dashboard at `/sel
 4. The reranker scores the top 30, and up to 5 are kept. If none scores high enough, they are labelled as the closest listings.
 5. The model explains the choice. The server rejects product ids it was not given and numbers that are not in the data. Cards show price and specifications from the database.
 
-Without Voyage, search falls back to keywords. If Gemini fails, other Gemini keys and then Groq are tried within a short time limit (`apps/api/src/ai/failover.ts`). If all fail, the shopper gets plain results and a notice.
+Several Voyage keys take turns for embeddings and reranking, and a key over its limit is skipped for 20 seconds (`apps/api/src/ai/voyage.ts`). Without Voyage, search falls back to keywords. If Gemini fails, other Gemini keys and then Groq are tried within a short time limit (`apps/api/src/ai/failover.ts`). If all fail, the shopper gets plain results and a notice.
 
 ## Ask the owner once
 

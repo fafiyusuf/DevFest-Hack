@@ -7,7 +7,7 @@ import { telegram } from "./telegram/client.js";
 const provider = defaultProvider();
 if (!provider) console.warn("No Gemini or Groq key is set. AI features will report that they are unavailable.");
 if (!env.botToken) console.warn("BOT_TOKEN is not set. Telegram sign-in will fail.");
-if (!env.voyageApiKey) console.warn("VOYAGE_API_KEY is not set. Search uses keywords only.");
+if (!env.voyageApiKeys.length) console.warn("VOYAGE_API_KEY is not set. Search uses keywords only.");
 if (env.demoShopper) console.warn("DEMO_SHOPPER is on. Browsers can act as shoppers without Telegram.");
 
 createApp(provider).listen(env.port, () => console.log(`API listening on http://localhost:${env.port}`));

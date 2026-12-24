@@ -46,7 +46,7 @@ The seed replaces the three sample shops and everything in them, and leaves othe
 | `TELEGRAM_POLLING=true` | Running the bot without a public address |
 | `GEMINI_API_KEY` | All AI features. `AGENT_MODEL` and `FAST_MODEL` choose the models |
 | `GEMINI_API_KEYS`, `GROQ_API_KEY`, `GROQ_API_KEY_2` | Optional backups when the first key is over its limit or Gemini is down |
-| `VOYAGE_API_KEY` | Search by meaning. Without it, search uses keywords |
+| `VOYAGE_API_KEY`, `VOYAGE_API_KEYS` | Search by meaning. The keys take turns. Without any, search uses keywords |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Product photo upload |
 | `DEMO_SHOPPER=true` | Sending requests and messages from a normal browser. Ignored in production |
 

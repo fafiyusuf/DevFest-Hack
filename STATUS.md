@@ -98,7 +98,7 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 
 **P0, tonight**
 1. Migrate and seed Neon (needs the team's yes: the seed replaces the sample shops).
-2. Billing on Gemini and a payment method on Voyage. The free limits (3 Voyage calls a minute) will break a live demo. The extra keys help less than they seem: both Groq keys share one quota, and Gemini keys only add quota if they come from different projects.
+2. Billing on Gemini and a payment method on Voyage. The free limits (3 Voyage calls a minute) will break a live demo. The extra keys help less than they seem: Voyage counts per account, and in a live test six of our seven keys behaved like one account. Together they allow about 6 calls a minute, and one search needs 2. Both Groq keys share one quota, and Gemini keys only add quota if they come from different projects.
 3. Deploy, then `npm run bot:setup`.
 4. Phone check, steps below.
 5. Native speaker review of `apps/shared/locales/am.json` and `om.json`.

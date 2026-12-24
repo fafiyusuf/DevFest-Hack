@@ -18,7 +18,7 @@ export const env = {
   geminiModel: process.env.AGENT_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash",
   // Search and short checks, where a shopper is waiting.
   fastModel: process.env.FAST_MODEL || "gemini-3.5-flash-lite",
-  voyageApiKey: process.env.VOYAGE_API_KEY ?? "",
+  voyageApiKeys: list(process.env.VOYAGE_API_KEY, process.env.VOYAGE_API_KEYS),
   // Keys made in MongoDB Atlas need https://ai.mongodb.com/v1
   voyageBaseUrl: process.env.VOYAGE_BASE_URL || "https://api.voyageai.com/v1",
   // Public HTTPS address of the shopper app. The bot's buttons need it.
