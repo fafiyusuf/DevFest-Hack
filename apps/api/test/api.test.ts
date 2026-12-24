@@ -160,6 +160,20 @@ describe("shopping assistant", () => {
     expect(listings.sort()).toEqual([laptop, otherShopLaptop].sort());
   });
 
+  it("chats without searching, and answers about shown products from those alone", async () => {
+    aiAnswers({ ...needs, intent: "chat", language: "en" }, { reply: "Hello! What do you need?", recommendations: [], followUps: [] });
+    expect((await call("/assistant", { body: { message: "hi" } })).body).toMatchObject({ mode: "ai", reply: "Hello! What do you need?", recommendations: [] });
+    expect(JSON.parse(generateJson.mock.calls[1][0].input)).toMatchObject({ listings: [], replyLanguage: "English" });
+
+    generateJson.mockClear();
+    aiAnswers({ ...needs, intent: "about_shown", language: "om" }, { reply: "Isa kana.", recommendations: [{ productId: laptop, reason: "Gaarii.", tradeOff: null }], followUps: [] });
+    const { body } = await call("/assistant", { body: { message: "isa kamtu caala?", shownProductIds: [laptop] } });
+    expect(body.recommendations).toEqual([]);
+    const asked = JSON.parse(generateJson.mock.calls[1][0].input);
+    expect(asked.listings.map((listing: { id: string }) => listing.id)).toEqual([laptop]);
+    expect(asked.replyLanguage).toBe("Afaan Oromo");
+  });
+
   it("never returns unknown products or invented prices as an AI answer", async () => {
     const invented = { reply: "Only 20,000 ETB.", recommendations: [], followUps: [] };
     const unknown = { reply: "Try this.", recommendations: [{ productId: "made-up", reason: "Good.", tradeOff: null }], followUps: [] };
