@@ -71,13 +71,13 @@ function Welcome() {
 
 function Seller({ tab }: { tab?: SellTab }) {
   const me = useLoad(merchant.me, "merchant", 10_000);
-  const [opened, setOpened] = useState("");
+  const [opened, setOpened] = useState<{ name: string; problem: string } | null>(null);
   const joining = me.data?.shop === null;
   // Fetched while the form is filled in, so the opening starts at once.
   useEffect(() => {
     if (joining) void loadRibbon().catch(() => {});
   }, [joining]);
-  if (opened) return <ShopOpening shopName={opened} onDone={() => setOpened("")} />;
+  if (opened) return <ShopOpening shopName={opened.name} channelProblem={opened.problem} onDone={() => setOpened(null)} />;
   if (me.loading) return <Loading label={t("activity.loading")} />;
   if (!me.data) {
     return (
@@ -92,8 +92,8 @@ function Seller({ tab }: { tab?: SellTab }) {
       <Welcome />
       <ShopForm
         me={me.data}
-        onSaved={(name) => {
-          setOpened(name);
+        onSaved={(name, problem) => {
+          setOpened({ name, problem });
           void me.reload();
         }}
       />
@@ -107,7 +107,7 @@ const POLICIES: { name: "deliveryPolicy" | "paymentPolicy" | "returnPolicy"; lab
   { name: "returnPolicy", label: "s.set.returns", hint: "s.set.returnsHint" },
 ];
 
-function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) => void }) {
+function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, channelProblem: string) => void }) {
   const { busy, error, run } = useAction();
   const { shop } = me;
 
@@ -123,13 +123,17 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) =
       paymentPolicy: text("paymentPolicy"),
       returnPolicy: text("returnPolicy"),
     };
+    const channel = text("channel");
+    let problem = "";
     const saved = await run(async () => {
       if (shop) return merchant.saveShop({ ...shop, ...values });
       // The bot sends requests and questions to this account.
       await askToMessage();
-      return merchant.openShop({ ...values, phone: null, ownerLanguage: document.documentElement.lang as Language });
+      await merchant.openShop({ ...values, phone: null, ownerLanguage: document.documentElement.lang as Language });
+      // The shop is open by now, so a channel that cannot be connected yet must not look like a failed shop.
+      if (channel) await merchant.connectChannel(channel).catch((cause: unknown) => (problem = cause instanceof Error ? cause.message : t("error.generic")));
     });
-    if (saved) onSaved(values.name);
+    if (saved) onSaved(values.name, problem);
   }
 
   return (
@@ -140,6 +144,16 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) =
       <Labelled label={t("s.set.location")}>
         <input name="location" maxLength={160} defaultValue={shop?.location ?? ""} className="field" />
       </Labelled>
+      {!shop && (
+        <div>
+          <Labelled label={t("sell.channelOptional")}>
+            <input name="channel" maxLength={80} placeholder="@myshop" autoCapitalize="none" autoCorrect="off" spellCheck={false} pattern="\s*(https?://)?(t\.me/|@)?[A-Za-z]\w{3,31}/?\s*" title={t("sell.channelName")} aria-describedby="channel-hint" className="field" />
+          </Labelled>
+          <p id="channel-hint" className="mt-1.5 text-[13px] text-muted">
+            {t("sell.channelHint", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}
+          </p>
+        </div>
+      )}
       <More open={Boolean(shop)} label={[t("s.set.hours"), t("s.set.delivery"), t("s.set.payment")].join(" · ")}>
        <div className="space-y-4 pt-1">
         <p className="text-sm text-muted">{t("sell.policies")}</p>
@@ -439,7 +453,7 @@ function Channel({ me, products, onChange }: { me: Open; products: SellerProduct
         {owner ? (
           <>
             <ol className="list-decimal space-y-2 pl-5">
-              <li>{t("sell.channelStep1", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya AI" })}</li>
+              <li>{t("sell.channelStep1", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}</li>
               <li>{t("sell.channelStep2")}</li>
             </ol>
             <Labelled label={t("sell.channelField")}>

@@ -9,8 +9,8 @@ const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 export const loadRibbon = () => import("../ribbon");
 
 /** Shown once, right after a shop is created: a ribbon is cut, and the shop is open. */
-export default function ShopOpening({ shopName, onDone }: { shopName: string; onDone: () => void }) {
-  const { go } = useShared();
+export default function ShopOpening({ shopName, channelProblem, onDone }: { shopName: string; channelProblem: string; onDone: () => void }) {
+  const { go, replace } = useShared();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [open, setOpen] = useState(still.matches);
 
@@ -45,6 +45,21 @@ export default function ShopOpening({ shopName, onDone }: { shopName: string; on
         <p role="status" className="mx-auto mt-2 max-w-xs leading-relaxed">
           {open && t("sell.first")}
         </p>
+        {channelProblem && (
+          <div className="mt-4 rounded-card bg-gold-tint p-4 text-left text-[15px] text-gold">
+            <p>{t("sell.channelLater", { reason: channelProblem })}</p>
+            <button
+              type="button"
+              onClick={() => {
+                replace({ name: "sell", tab: "channel" });
+                onDone();
+              }}
+              className="mt-1 min-h-11 font-semibold underline underline-offset-2"
+            >
+              {t("sell.connect")}
+            </button>
+          </div>
+        )}
         <button type="button" onClick={() => go({ name: "sellProduct" })} className="btn-primary mt-6 w-full">
           <Plus size={18} /> {t("s.prod.add")}
         </button>

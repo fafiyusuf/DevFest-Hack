@@ -1,6 +1,6 @@
 # Reference repository analysis
 
-The brief names `https://github.com/fafiyusuf/DevFest-Hack` as the reference. That is also the repository configured for this project, and it contains Gebeya AI itself ("Built by Divas"). **There is no second codebase to compare.** If the team has a separate local version, it was not available for this analysis.
+The brief names `https://github.com/fafiyusuf/DevFest-Hack` as the reference. That is also the repository configured for this project, and it contains Gebeya Mini App itself ("Built by Divas"). **There is no second codebase to compare.** If the team has a separate local version, it was not available for this analysis.
 
 This file therefore records what was kept, changed and avoided from commit `9700d8b`. Details are in [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 

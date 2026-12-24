@@ -69,7 +69,7 @@ const descriptions: Record<ToolName, string> = {
   get_product: "Reads one listing with its current price and stock status.",
   search_shop_knowledge: "Searches answers the owner gave before. Use it before ask_owner.",
   compare_products: "Reads two or three listings side by side.",
-  get_price_insight: "Listed prices of the same model across Gebeya AI. These are listed prices, not a market value.",
+  get_price_insight: "Listed prices of the same model across Gebeya Mini App. These are listed prices, not a market value.",
   ask_owner: "Sends a question to the shop owner. The customer is answered automatically when the owner replies.",
   create_order_request: "Records an order request. The first call returns details for the customer to confirm. Call again after they say yes.",
   update_conversation_summary: "Replaces your saved notes about this conversation.",

@@ -474,7 +474,7 @@ describe("Telegram", () => {
       await act();
       await vi.waitFor(() => expect(sent.length).toBeGreaterThan(before));
       expect(lastButtons(650)).toContain("?sell");
-      expect(lastButtons(650)).toContain("Sell with Gebeya AI");
+      expect(lastButtons(650)).toContain("Sell with Gebeya Mini App");
     }
   });
 

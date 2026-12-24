@@ -51,7 +51,7 @@ export function merchantRoutes() {
   router.use(requireSeller);
 
   router.post("/channel", requireOwner, writeLimit, async (request, response) => {
-    const { username } = parse(z.object({ username: z.string().trim().transform((value) => value.replace(/^(https?:\/\/)?t\.me\/|^@/i, "")).pipe(z.string().regex(/^[a-z]\w{3,31}$/i)) }), request.body);
+    const { username } = parse(z.object({ username: z.string().trim().transform((value) => value.replace(/^(https?:\/\/)?t\.me\/|^@/i, "").replace(/\/$/, "")).pipe(z.string().regex(/^[a-z]\w{3,31}$/i)) }), request.body);
     const { channelId: _channelId, shopId: _shopId, ...channel } = await connectChannel(request.seller!.shopId, username, request.shopper!.id);
     response.status(201).json(channel);
   });
