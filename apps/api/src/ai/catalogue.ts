@@ -175,6 +175,11 @@ export const findByIds = (ids: string[]) =>
   prisma.product.findMany({ where: { id: { in: ids }, archivedAt: null }, select: publicProduct });
 
 /** What the model is allowed to know about a listing. */
+const channelOf = (sourceUrl: string | null) => {
+  const name = sourceUrl?.match(/^https:\/\/t\.me\/(\w+)\//)?.[1];
+  return name ? `Telegram channel @${name}` : null;
+};
+
 export const describe = (product: CatalogueProduct) => ({
   id: product.id,
   name: product.name,
@@ -187,6 +192,6 @@ export const describe = (product: CatalogueProduct) => ({
   description: product.description,
   availability: product.available === null ? "not confirmed by the seller" : product.available ? "available" : "unavailable",
   shop: product.shop.name,
-  // Only for products published from a channel post, so the assistant can say where one came from.
-  ...(product.sourceUrl ? { telegramChannel: product.sourceUrl.replace(/^https:\/\/t\.me\/(\w+)\/.*$/, "@$1") } : {}),
+  // Always stated. When it was left out for some listings, the model guessed a channel.
+  cameFrom: channelOf(product.sourceUrl) ?? "added by the shop itself, not from any Telegram channel",
 });

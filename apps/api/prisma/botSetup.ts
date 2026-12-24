@@ -16,6 +16,7 @@ async function main() {
   await telegram.client.call("setMyCommands", {
     commands: [
       { command: "start", description: "Start" },
+      { command: "sell", description: "Sell with Gebeya AI" },
       { command: "language", description: "አማርኛ / Afaan Oromoo / Soomaali / ትግርኛ / English" },
       { command: "login", description: "Seller dashboard" },
     ],
