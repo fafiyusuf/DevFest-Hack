@@ -69,7 +69,7 @@ export default function App() {
   return (
     <main className="mx-auto min-h-screen max-w-lg bg-slate-50 px-4 pb-8 text-slate-900">
       <header className="pt-8 pb-5">
-        <p className="text-sm font-semibold tracking-widest text-violet-700 uppercase">Divas</p>
+        <p className="text-sm font-semibold tracking-widest text-violet-700 uppercase">Gebeya AI</p>
         <h1 className="mt-2 text-2xl font-bold">Find a laptop</h1>
         <p className="mt-1 text-sm text-slate-600">{greeting}</p>
         {new URLSearchParams(window.location.search).has("demo") && <p className="mt-2 text-sm font-medium text-amber-800">Offline sample preview</p>}
@@ -91,6 +91,7 @@ export default function App() {
         {!loading && !error && products.length === 0 && <p className="text-slate-600">No products found.</p>}
         {!loading && !error && products.map((product) => <ProductCard key={product.id} product={product} />)}
       </section>
+      <footer className="pt-8 text-center text-xs text-slate-500">Built by Divas</footer>
     </main>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "name": "divas",
+  "name": "gebeya-ai",
   "private": true,
   "workspaces": [
     "apps/*"

@@ -1,5 +1,47 @@
 import { useEffect, useState } from "react";
+import { Alert, Card, Table, Tag, Typography, type TableProps } from "antd";
 import { getProducts, type Product } from "./products";
+
+const columns: TableProps<Product>["columns"] = [
+  {
+    title: "Product",
+    dataIndex: "name",
+    key: "name",
+    render: (_value: unknown, product: Product) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{product.name}</span>
+        {product.isSample && <Tag color="gold">Sample data</Tag>}
+      </div>
+    ),
+  },
+  { title: "Shop", dataIndex: ["shop", "name"], key: "shop" },
+  {
+    title: "Price",
+    dataIndex: "priceEtb",
+    key: "priceEtb",
+    align: "right",
+    render: (_value: unknown, product: Product) => `${product.priceEtb.toLocaleString()} ETB`,
+  },
+  {
+    title: "Condition",
+    dataIndex: "condition",
+    key: "condition",
+    render: (_value: unknown, product: Product) => <span className="capitalize">{product.condition}</span>,
+  },
+  {
+    title: "Availability",
+    dataIndex: "available",
+    key: "available",
+    render: (_value: unknown, product: Product) =>
+      product.available === null ? (
+        <Tag>Unknown</Tag>
+      ) : product.available ? (
+        <Tag color="green">Available</Tag>
+      ) : (
+        <Tag color="red">Unavailable</Tag>
+      ),
+  },
+];
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -20,46 +62,31 @@ export default function App() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 text-slate-900">
-      <header className="mb-6">
-        <p className="text-sm font-semibold tracking-widest text-violet-700 uppercase">Divas</p>
-        <h1 className="mt-2 text-3xl font-bold">Seller dashboard</h1>
-        <p className="mt-1 text-slate-600">Product listings · Read only</p>
-        {new URLSearchParams(window.location.search).has("demo") && <p className="mt-2 text-sm font-medium text-amber-800">Offline sample preview</p>}
-      </header>
+    <main className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="mx-auto max-w-6xl px-4 py-8">
+        <header className="mb-6">
+          <p className="text-sm font-semibold tracking-widest text-violet-700 uppercase">Gebeya AI</p>
+          <h1 className="mt-2 text-3xl font-bold">Seller dashboard</h1>
+          <Typography.Text type="secondary">Product listings · Read only</Typography.Text>
+          {new URLSearchParams(window.location.search).has("demo") && (
+            <p className="mt-2 text-sm font-medium text-amber-800">Offline sample preview</p>
+          )}
+        </header>
 
-      {loading && <p>Loading products…</p>}
-      {!loading && error && <p className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
-      {!loading && !error && products.length === 0 && <p>No products found.</p>}
-      {!loading && !error && products.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="bg-slate-100 text-slate-700">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Shop</th>
-                <th className="px-4 py-3">Price</th>
-                <th className="px-4 py-3">Condition</th>
-                <th className="px-4 py-3">Availability</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {products.map((product) => (
-                <tr key={product.id}>
-                  <td className="px-4 py-3 font-medium">
-                    {product.name}
-                    {product.isSample && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Sample data</span>}
-                  </td>
-                  <td className="px-4 py-3">{product.shop.name}</td>
-                  <td className="px-4 py-3">{product.priceEtb.toLocaleString()} ETB</td>
-                  <td className="px-4 py-3 capitalize">{product.condition}</td>
-                  <td className="px-4 py-3">{product.available === null ? "Unknown" : product.available ? "Available" : "Unavailable"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {error && <Alert type="error" showIcon message={error} className="mb-4" />}
+        <Card title="Products" extra={<Typography.Text type="secondary">{products.length} listings</Typography.Text>}>
+          <Table<Product>
+            columns={columns}
+            dataSource={products}
+            rowKey="id"
+            loading={loading}
+            locale={{ emptyText: "No products found." }}
+            pagination={{ pageSize: 8, hideOnSinglePage: true }}
+            scroll={{ x: 760 }}
+          />
+        </Card>
+        <footer className="pt-8 text-center text-xs text-slate-500">Built by Divas</footer>
+      </div>
     </main>
   );
 }

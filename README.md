@@ -1,6 +1,8 @@
-# Divas — Foundation checkpoint
+# Gebeya AI — Foundation checkpoint
 
-Divas is a Telegram Mini App for browsing laptop listings, with a read-only seller dashboard. All current listings are **sample data**.
+Gebeya AI is a Telegram Mini App for browsing laptop listings, with a read-only seller dashboard. Built by Divas. All current listings are **sample data**.
+
+The Mini App and seller dashboard use React, Vite, and Tailwind CSS. The seller dashboard also uses Ant Design. The API uses Express, Prisma, and Neon PostgreSQL.
 
 ## Requirements
 
