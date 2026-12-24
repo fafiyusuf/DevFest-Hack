@@ -1,14 +1,14 @@
-import { ArrowLeft, MapPin, MessageCircle, Sparkles, Store } from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, MessageCircle, Sparkles, Store } from "lucide-react";
 import { useEffect, useState } from "react";
-import { conditionLabel, etb, isIllustrative, shortDate, specLabel, specEntries, specValue, timeAgo } from "../../../shared/format";
+import { channelOf, conditionLabel, etb, isIllustrative, shortDate, specLabel, specEntries, specValue, timeAgo } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import { api, isPreview, type Explanation, type Product } from "../api";
 import PriceRangeBar from "../components/PriceRangeBar";
 import ProductCard, { CompareToggle } from "../components/ProductCard";
 import RequestSheet from "../components/RequestSheet";
-import { Availability, ErrorNote, Loading, More, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
+import { Availability, ChannelTag, ErrorNote, Loading, More, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
 import { useShared } from "../nav";
-import { bindMainButton, hasMainButton } from "../telegram";
+import { bindMainButton, hasMainButton, openPost } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
 
 function Explain({ productId }: { productId: string }) {
@@ -166,6 +166,11 @@ export default function ProductDetail({ id }: { id: string }) {
               <span>{conditionLabel(product.condition)}</span>
               {product.confirmedAt && <span>{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
             </p>
+            {product.sourceUrl && channelOf(product.sourceUrl) && (
+              <button type="button" onClick={() => openPost(product.sourceUrl!)} className="mt-3 flex min-h-11 max-w-full items-center gap-2 rounded-full bg-surface px-4 text-[#1c6a96] shadow-card transition duration-150 active:scale-[0.97]">
+                <ChannelTag sourceUrl={product.sourceUrl} /> <ExternalLink size={14} className="shrink-0" />
+              </button>
+            )}
             {product.available === null && <p className="mt-2 text-sm text-muted">{t("product.askFirst")}</p>}
           </section>
 

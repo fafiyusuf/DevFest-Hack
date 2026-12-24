@@ -18,6 +18,8 @@ export type Product = {
   updatedAt?: string;
   /** When the seller last stood by the price and stock. */
   confirmedAt?: string;
+  /** The public channel post it was published from. */
+  sourceUrl?: string | null;
 };
 
 export type OrderStatus = "pending" | "under_review" | "confirmed" | "rejected" | "cancelled";

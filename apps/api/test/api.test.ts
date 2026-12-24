@@ -1,3 +1,4 @@
+import { describe as describeListing } from "../src/ai/catalogue.js";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -590,6 +591,11 @@ describe("selling from Telegram", () => {
     const publish = () => call(`/merchant/imports/${omen.id}/publish`, { as: sara, body: { ...product, name: "HP Omen 16", brand: "HP", model: "Omen 16", priceEtb: 95000, usePhoto: false } });
     expect((await Promise.all([publish(), publish()])).map((item) => item.status).sort()).toEqual([201, 409]);
     expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ origin: "channel", sourceUrl: "https://t.me/sara_shop/1" }]);
+    // Buyers get the post's link, which names the channel.
+    const listed = (await call("/products?q=omen")).body;
+    expect(listed).toMatchObject([{ sourceUrl: "https://t.me/sara_shop/1" }]);
+    expect(describeListing(listed[0])).toMatchObject({ telegramChannel: "@sara_shop" });
+    expect(describeListing({ ...listed[0], sourceUrl: null })).not.toHaveProperty("telegramChannel");
 
     // An edited post proposes a change to the same listing.
     aiAnswers({ ...read, priceEtb: 90000 });

@@ -150,6 +150,7 @@
   "product.explaining": "Reading the listing…",
   "product.explanation": "AI explanation",
   "product.soldBy": "Sold by {shop}",
+  "product.fromChannel": "From {channel}",
   "product.alternatives": "Alternatives near this price",
   "product.ask": "Ask the shop",
   "product.request": "Request product",

@@ -150,6 +150,7 @@
   "product.explaining": "ዝርዝሩን እያነበብኩ ነው…",
   "product.explanation": "የAI ማብራሪያ",
   "product.soldBy": "ሻጭ፦ {shop}",
+  "product.fromChannel": "ከ{channel} ቻናል",
   "product.alternatives": "በዚህ ዋጋ አካባቢ ያሉ አማራጮች",
   "product.ask": "ሱቁን ጠይቅ",
   "product.request": "ዕቃውን ጠይቅ",

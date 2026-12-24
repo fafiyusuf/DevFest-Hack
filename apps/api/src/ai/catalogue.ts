@@ -187,4 +187,6 @@ export const describe = (product: CatalogueProduct) => ({
   description: product.description,
   availability: product.available === null ? "not confirmed by the seller" : product.available ? "available" : "unavailable",
   shop: product.shop.name,
+  // Only for products published from a channel post, so the assistant can say where one came from.
+  ...(product.sourceUrl ? { telegramChannel: product.sourceUrl.replace(/^https:\/\/t\.me\/(\w+)\/.*$/, "@$1") } : {}),
 });
