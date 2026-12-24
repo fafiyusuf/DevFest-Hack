@@ -1,44 +1,99 @@
-# Gebeya AI — Foundation checkpoint
+# Gebeya AI (ገበያ)
 
-Gebeya AI is a Telegram Mini App for browsing laptop listings, with a read-only seller dashboard. Built by Divas. All current listings are **sample data**.
+Shop smarter. Discover more.
 
-The Mini App and seller dashboard use React, Vite, and Tailwind CSS. The seller dashboard also uses Ant Design. The API uses Express, Prisma, and Neon PostgreSQL.
+Gebeya AI connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers manage those listings in a dashboard, where an AI agent answers routine questions and passes the rest to them. Built by Team Divas for DevFest Addis 2026, Challenges 01 (AI-Powered Telegram Mini Apps) and 04 (AI Products and Business Agents).
 
-The sample listings use three generated, unbranded laptop images. These are illustrative images, not photos of the exact listed models.
+All seeded shops and listings are **sample data** and are labelled that way in both apps. The laptop pictures are generated illustrations, not photos of the listed models.
 
-## Requirements
+## How it fits together
 
-- Node.js 20.19+ or 22.12+, npm, Git
-- A Neon PostgreSQL database
-- A Telegram bot token to test the Mini App inside Telegram
+| Folder | What it is |
+| --- | --- |
+| `apps/miniapp` | Shopper Mini App: assistant, listings, comparison, requests, messages |
+| `apps/seller` | Seller dashboard: overview, products, enquiries, orders, AI agent, analytics, settings |
+| `apps/api` | Express REST API, Prisma schema and AI service layer (`src/ai`) |
+| `apps/shared` | Theme, types and formatting used by both frontends |
 
-## Local setup
+React, TypeScript, Vite and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini for AI and Cloudinary for product photos.
+
+## Setup
+
+You need Node.js 22.12 or newer and a PostgreSQL database such as Neon.
 
 ```bash
 npm install
-```
-
-Copy `apps/api/.env.example` to `apps/api/.env`. Fill in `DATABASE_URL` with the Neon **pooled** connection string and `DIRECT_URL` with the **direct** connection string. Keep `.env` local; it is ignored by Git. `PORT` defaults to 3000. `BOT_TOKEN` is required for Telegram sign-in. The Cloudinary and AI keys are placeholders for later milestones.
-
-```bash
-cd apps/api
-npx prisma migrate dev --name init
-cd ../..
+cp apps/api/.env.example apps/api/.env   # then fill it in
+npm run migrate -w api
 npm run seed -w api
-npm run typecheck -w api
 npm run dev
 ```
 
-Open the Mini App at http://localhost:5173 and the seller dashboard at http://localhost:5174. The API listens at http://localhost:3000. Both frontends call the API through Vite's `/api` proxy. The seed command replaces existing shops, products, and order requests with 3 sample shops and 12 sample laptops.
+The seed replaces the three sample shops and everything in them, and leaves other shops alone. It prints the sample sellers' emails and password.
 
-If you already seeded the database, run `npm run sample-images -w api` to add the illustrative image URLs to existing sample listings without replacing products.
+- Shopper app: http://localhost:5173
+- Seller dashboard: http://localhost:5174
+- API: http://localhost:3000
 
-For a quick UI preview before Neon is ready, run `npm run dev` and open http://localhost:5173/?demo=1 and http://localhost:5174/?demo=1. This explicit offline preview shows four labeled sample listings and does not use the database.
+| Variable | Needed for |
+| --- | --- |
+| `DATABASE_URL`, `DIRECT_URL` | Everything. Neon's pooled and direct connection strings |
+| `BOT_TOKEN` | Recognising shoppers inside Telegram |
+| `GEMINI_API_KEY` | All AI features |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Product photo upload |
+| `DEMO_SHOPPER=true` | Sending requests and messages from a normal browser. Ignored in production |
 
-## Telegram preview
+Never commit `.env`.
 
-Create a bot with BotFather and put its token in `apps/api/.env` as `BOT_TOKEN`. Run `cloudflared tunnel --url http://localhost:5173`, then set the resulting HTTPS URL as the bot's Menu Button URL in BotFather. Restart the API after changing the token. The tunnel URL changes when the tunnel restarts.
+To add a real shop with its own seller account: `npm run create-seller -w api -- "Shop name" seller@example.com`
 
-## Current scope
+## Telegram
 
-The API supports health, product listing and detail, Telegram init-data verification, and static sample images. The Mini App searches sample products. The seller dashboard displays the same products in a read-only table. AI calls, seller image uploads, order flow, seller login, and deployment are not part of this checkpoint.
+1. Create a bot with BotFather and set `BOT_TOKEN`.
+2. Run `cloudflared tunnel --url http://localhost:5173`.
+3. Set the HTTPS address as the bot's Menu Button URL in BotFather.
+
+The address changes whenever the tunnel restarts.
+
+## One server for everything
+
+```bash
+npm run build
+NODE_ENV=production npm start
+```
+
+The API then serves the shopper app at `/` and the seller dashboard at `/seller/`. Production sign-in cookies need HTTPS. Behind a hosting platform's proxy, set `TRUST_PROXY=1`.
+
+## Demo path
+
+1. In the shopper app, ask for "a laptop for programming under 50,000 ETB".
+2. Compare the recommendations, open one, and send a request.
+3. Choose "Ask the shop" and ask about delivery, then ask for a discount.
+4. Sign in to the dashboard as that shop's seller. The discount question is waiting under Enquiries, and the request under Orders.
+5. Reply, and confirm the request with a note. The shopper sees both under Activity.
+
+## How the AI stays honest
+
+- The API reads the shopper's need, finds matching listings in the database, and gives the model only those.
+- Recommended product ids must be in that list. Prices, percentages and time spans in the text must appear in the data the model received. An answer that breaks this is retried once, then dropped. This check covers numbers, not every possible claim.
+- If Gemini fails, shoppers see an "AI is unavailable" notice with plain catalogue results, and questions to a shop go to the seller.
+- The seller's agent sees one shop only. Discounts, unconfirmed stock and missing policies go to the seller, and it stops as soon as the seller replies.
+- Price ranges need at least three comparable listings and describe listed prices, not market value.
+- An order is a request to the shop. The app takes no payments.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+TEST_DATABASE_URL="postgresql://…" npm test
+```
+
+The tests **empty** the database in `TEST_DATABASE_URL`, so use a throwaway one with the migrations applied. AI replies are simulated in tests.
+
+## Offline preview
+
+With `npm run dev` running, open either app with `?demo=1` to see four sample listings without a database. AI, messages and requests are off.
+
+More detail: [project audit](docs/PROJECT_AUDIT.md) and [reference analysis](docs/REFERENCE_REPOSITORY_ANALYSIS.md), both written before this version was built.
