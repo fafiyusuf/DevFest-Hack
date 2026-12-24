@@ -8,6 +8,7 @@ import { merchant, type ImportCandidate, type Merchant, type SellerProduct } fro
 import { Availability, Empty, ErrorNote, Loading, OrderBadge, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
 import { askToMessage, shareLink } from "../telegram";
+import ShopOpening from "./ShopOpening";
 
 type Open = Extract<Merchant, { role: string }>;
 type From<T> = ReturnType<typeof useLoad<T>>;
@@ -58,6 +59,8 @@ export default function Sell({ tab }: { tab?: SellTab }) {
 
 function Seller({ tab }: { tab?: SellTab }) {
   const me = useLoad(merchant.me, "merchant", 10_000);
+  const [opened, setOpened] = useState("");
+  if (opened) return <ShopOpening shopName={opened} onDone={() => setOpened("")} />;
   if (me.loading) return <Loading label={t("activity.loading")} />;
   if (!me.data) {
     return (
@@ -71,7 +74,13 @@ function Seller({ tab }: { tab?: SellTab }) {
     <main className="space-y-4 px-4 pt-4 pb-6">
       <h1 className="text-xl font-semibold">{t("sell.title")}</h1>
       <p className="leading-relaxed">{t("sell.intro")}</p>
-      <ShopForm me={me.data} onSaved={me.reload} />
+      <ShopForm
+        me={me.data}
+        onSaved={(name) => {
+          setOpened(name);
+          void me.reload();
+        }}
+      />
     </main>
   );
 }
@@ -82,7 +91,7 @@ const POLICIES: { name: "deliveryPolicy" | "paymentPolicy" | "returnPolicy"; lab
   { name: "returnPolicy", label: "s.set.returns", hint: "s.set.returnsHint" },
 ];
 
-function ShopForm({ me, onSaved }: { me: Merchant; onSaved: () => void }) {
+function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) => void }) {
   const { busy, error, run } = useAction();
   const { shop } = me;
 
@@ -104,7 +113,7 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: () => void }) {
       await askToMessage();
       return merchant.openShop({ ...values, phone: null, ownerLanguage: document.documentElement.lang as Language });
     });
-    if (saved) onSaved();
+    if (saved) onSaved(values.name);
   }
 
   return (
