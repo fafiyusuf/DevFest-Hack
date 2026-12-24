@@ -21,6 +21,7 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | Real shop with 5 to 10 real listings | Missing | Needs a shop that agrees |
 | Open a shop from Telegram, first product | Partial | Tests with signed data, browser as a demo user. Not tried in Telegram |
 | Requests and questions handled inside the Mini App | Partial | Tests, browser: request accepted, agent's question answered, answer reached the buyer. Not tried in Telegram |
+| Simpler Mini App design: one AI search box, filters in a sheet, large best match, short seller sign-up | Partial | Browser at 360 px in all five languages, with stand-in seller and AI data. Not tried on a phone |
 | Edit, "still correct", stock "ask seller to confirm" | Done | Tests, browser |
 | Share link to a product | Not verified | `/start p_…` in `src/telegram/bot.ts`. Needs the live bot |
 | Connect a public channel, import new and edited posts for review | Partial | `src/telegram/channel.ts`, `src/routes/merchant.ts`, tests with simulated Telegram, review screen in the browser. Never run on a real channel |

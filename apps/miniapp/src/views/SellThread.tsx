@@ -81,7 +81,7 @@ export default function SellThread({ id }: { id: string }) {
           </button>
         )}
       </TopBar>
-      <p className="border-b border-line px-4 py-2.5 text-[15px] font-semibold">{thread.product.name}</p>
+      <p className="mx-4 rounded-control bg-surface px-3.5 py-2.5 text-[15px] shadow-card font-semibold">{thread.product.name}</p>
       <main className="flex-1 space-y-4 px-4 py-4" aria-live="polite">
         {thread.messages.map((message) => {
           if (message.role === "system") {
@@ -95,7 +95,7 @@ export default function SellThread({ id }: { id: string }) {
           return (
             <div key={message.id} className={`w-fit max-w-[85%] ${buyer ? "" : "ml-auto"}`}>
               {!buyer && <p className="mb-1 text-right text-[13px] font-semibold text-muted">{t(message.role === "agent" ? "s.thread.ai" : "s.enq.you")}</p>}
-              <p className={`rounded-card px-3.5 py-2.5 whitespace-pre-wrap ${buyer ? "border border-line bg-surface" : message.role === "agent" ? "bg-forest-tint" : "bg-forest text-surface"}`}>
+              <p className={`rounded-card px-3.5 py-2.5 whitespace-pre-wrap ${buyer ? "bg-surface shadow-card" : message.role === "agent" ? "bg-forest-tint" : "bg-forest text-surface"}`}>
                 {message.text}
               </p>
             </div>

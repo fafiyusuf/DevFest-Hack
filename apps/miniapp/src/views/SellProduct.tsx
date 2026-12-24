@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { Camera } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { conditionLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { ProductInput, Specs } from "../../../shared/types";
@@ -23,6 +24,8 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
   const { busy, error, run } = useAction();
   const [start] = useState(() => startValues(product, post));
   const [file, setFile] = useState<File | null>(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
   const [deleting, setDeleting] = useState(false);
   // Set once a new product is stored, so retrying a failed photo does not create it twice.
   const [savedId, setSavedId] = useState(product?.id);
@@ -71,6 +74,16 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
             <p className="max-h-40 overflow-y-auto rounded-control bg-forest-tint px-3 py-2.5 text-[15px] whitespace-pre-wrap">{post.text}</p>
             <p className="text-sm text-gold">{t("sell.fromPost")}</p>
           </>
+        )}
+        {!post && uploads && (
+          <label className="relative grid aspect-[16/10] w-full cursor-pointer place-items-center overflow-hidden rounded-card border-2 border-dashed border-line bg-surface text-center focus-within:border-forest">
+            {preview ? <img src={preview} alt="" className="absolute inset-0 size-full object-cover" /> : product?.imageUrl && <ProductImage product={product} className="absolute inset-0 size-full" />}
+            <span className={preview || product?.imageUrl ? "absolute right-3 bottom-3 flex items-center gap-2 rounded-full bg-surface px-4 py-2.5 text-sm font-semibold shadow-card" : "flex flex-col items-center gap-1 p-4 font-semibold text-forest"}>
+              <Camera size={preview || product?.imageUrl ? 18 : 30} /> {t("s.prod.choosePhoto")}
+              {!preview && !product?.imageUrl && <span className="text-[13px] font-normal text-muted">{t("s.prod.photoHint")}</span>}
+            </span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="sr-only" />
+          </label>
         )}
         <Labelled label={t("field.name")}>
           <input name="name" required minLength={2} maxLength={120} defaultValue={start.name} className="field" />
@@ -126,18 +139,6 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
           <label className="flex min-h-11 items-center gap-3">
             <input name="usePhoto" type="checkbox" defaultChecked className="size-5 accent-forest" /> {t("sell.usePhoto")}
           </label>
-        )}
-        {!post && uploads && (
-          <div className="flex items-center gap-3">
-            {product?.imageUrl && !file && <ProductImage product={product} className="size-16 shrink-0 rounded-control" />}
-            <div className="min-w-0 flex-1">
-              <label className="btn-secondary w-full cursor-pointer focus-within:border-forest">
-                <span className="truncate">{file?.name ?? t("s.prod.choosePhoto")}</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="sr-only" />
-              </label>
-              <p className="mt-1 text-[13px] text-muted">{t("s.prod.photoHint")}</p>
-            </div>
-          </div>
         )}
         {error && <ErrorNote message={error} />}
         <button type="submit" disabled={busy} className="btn-primary w-full">

@@ -1,9 +1,10 @@
+import { MessageCircle, ReceiptText, Sparkles, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { etb, timeAgo } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
 import { api, type Order, type Thread } from "../api";
-import { Empty, ErrorNote, Loading, OrderBadge, ProductImage, TelegramOnly } from "../components/ui";
-import { useShared, type ActivityTab } from "../nav";
+import { Empty, ErrorNote, Loading, OrderBadge, ProductImage, Segments, TelegramOnly } from "../components/ui";
+import { useShared, type ActivityTab, type View } from "../nav";
 import { useLoad } from "../../../shared/useLoad";
 
 function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
@@ -24,7 +25,7 @@ function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
   }
 
   return (
-    <li className="py-4">
+    <li className="panel p-4">
       <div className="flex gap-3">
         <ProductImage product={order.product} className="size-16 shrink-0 rounded-control" />
         <div className="min-w-0 flex-1">
@@ -72,6 +73,18 @@ function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
   );
 }
 
+/** An empty list says what to do next, and takes people there. */
+function NothingYet({ icon, title, text, action, view }: { icon: LucideIcon; title: string; text: string; action: TextKey; view: View }) {
+  const { go } = useShared();
+  return (
+    <Empty icon={icon} title={title} text={text}>
+      <button type="button" onClick={() => go(view)} className="btn-primary">
+        {t(action)}
+      </button>
+    </Empty>
+  );
+}
+
 const WAITING: Record<Thread["status"], TextKey> = { ai: "thread.ai", needs_seller: "thread.waiting", seller: "thread.seller" };
 
 type Loaded<T> = ReturnType<typeof useLoad<T[]>>;
@@ -79,9 +92,9 @@ type Loaded<T> = ReturnType<typeof useLoad<T[]>>;
 function Requests({ from: { data, error, loading, reload } }: { from: Loaded<Order> }) {
   if (loading) return <Loading label={t("activity.loading")} />;
   if (!data) return <ErrorNote message={error ?? ""} onRetry={reload} />;
-  if (!data.length) return <Empty title={t("activity.noRequests")} text={t("activity.noRequestsText")} />;
+  if (!data.length) return <NothingYet icon={ReceiptText} title={t("activity.noRequests")} text={t("activity.noRequestsText")} action="compare.browse" view={{ name: "home" }} />;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-3">
       {data.map((order) => (
         <OrderRow key={order.id} order={order} onChange={reload} />
       ))}
@@ -93,12 +106,12 @@ function Messages({ from: { data, error, loading, reload } }: { from: Loaded<Thr
   const { go } = useShared();
   if (loading) return <Loading label={t("activity.loading")} />;
   if (!data) return <ErrorNote message={error ?? ""} onRetry={reload} />;
-  if (!data.length) return <Empty title={t("activity.noMessages")} text={t("activity.noMessagesText")} />;
+  if (!data.length) return <NothingYet icon={MessageCircle} title={t("activity.noMessages")} text={t("activity.noMessagesText")} action="compare.browse" view={{ name: "home" }} />;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-3">
       {data.map((thread) => (
         <li key={thread.id}>
-          <button type="button" onClick={() => go({ name: "thread", id: thread.id })} className="flex w-full gap-3 py-4 text-left">
+          <button type="button" onClick={() => go({ name: "thread", id: thread.id })} className="panel flex w-full gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]">
             <ProductImage product={thread.product} className="size-14 shrink-0 rounded-control" />
             <span className="min-w-0 flex-1">
               <span className="flex justify-between gap-2">
@@ -119,9 +132,9 @@ function Messages({ from: { data, error, loading, reload } }: { from: Loaded<Thr
 
 function Searches() {
   const { searches, openSearch, go } = useShared();
-  if (!searches.length) return <Empty title={t("activity.noSearches")} text={t("activity.noSearchesText")} />;
+  if (!searches.length) return <NothingYet icon={Sparkles} title={t("activity.noSearches")} text={t("activity.noSearchesText")} action="assistant.new" view={{ name: "assistant" }} />;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-3">
       {searches.map(({ id, updatedAt, chat }) => (
         <li key={id}>
           <button
@@ -130,7 +143,7 @@ function Searches() {
               openSearch(id);
               go({ name: "assistant" });
             }}
-            className="w-full py-4 text-left"
+            className="panel w-full p-4 text-left transition-transform duration-150 active:scale-[0.98]"
           >
             <span className="flex justify-between gap-2">
               <span className="truncate font-semibold">{chat[0].text}</span>
@@ -180,22 +193,9 @@ function Tabs({ tab, counts = {}, messages, requests }: { tab?: ActivityTab; cou
   const all = { searches: searches.length, ...counts };
   return (
     <main className="px-4 pt-4">
-      <h1 className="text-xl font-semibold">{t("activity.title")}</h1>
-      <div className="mt-3 flex justify-between gap-2 border-b border-line">
-        {TABS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={tab === name ? "page" : undefined}
-            onClick={() => replace({ name: "activity", tab: name })}
-            className={`-mb-px min-h-11 border-b-2 text-[15px] font-semibold whitespace-nowrap ${tab === name ? "border-forest text-forest" : "border-transparent text-muted"}`}
-          >
-            {t(`activity.${name}`)}
-            {Boolean(all[name]) && <span className="ml-1 text-[13px] font-medium">{all[name]}</span>}
-          </button>
-        ))}
-      </div>
-      <div className="pt-2">{!tab ? <Loading label={t("activity.loading")} /> : tab === "searches" ? <Searches /> : tab === "messages" ? messages : requests}</div>
+      <h1 className="text-2xl font-bold tracking-tight">{t("activity.title")}</h1>
+      <Segments items={TABS.map((id) => ({ id, label: t(`activity.${id}`), count: all[id] }))} active={tab} onChange={(name) => replace({ name: "activity", tab: name })} />
+      <div className="pt-4">{!tab ? <Loading label={t("activity.loading")} /> : tab === "searches" ? <Searches /> : tab === "messages" ? messages : requests}</div>
     </main>
   );
 }

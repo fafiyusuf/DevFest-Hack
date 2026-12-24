@@ -1,5 +1,5 @@
-import { ArrowLeft, ImageOff, LoaderCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { availabilityLabel, isIllustrative, orderLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
@@ -9,7 +9,7 @@ import { useShared } from "../nav";
 export function TopBar({ title, children }: { title: string; children?: ReactNode }) {
   const { back } = useShared();
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-ivory px-2">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 bg-ivory/90 px-2 backdrop-blur-md">
       <button type="button" onClick={back} aria-label={t("common.back")} className="grid size-11 shrink-0 place-items-center rounded-control">
         <ArrowLeft size={20} />
       </button>
@@ -28,16 +28,20 @@ export function ProductImage({ product, className = "" }: { product: { name: str
     );
   }
   const alt = isIllustrative(product.imageUrl) ? `${product.name}. ${t("common.illustrative")}` : product.name;
-  return <img src={apiAssetUrl(product.imageUrl)} alt={alt} loading="lazy" className={`object-cover ${className}`} />;
+  return <img src={apiAssetUrl(product.imageUrl)} alt={alt} loading="lazy" className={`bg-forest-tint object-cover ${className}`} />;
 }
 
 export function SampleTag({ className = "" }: { className?: string }) {
-  return <span className={`rounded bg-gold-tint px-1.5 py-0.5 text-xs font-semibold text-gold ${className}`}>{t("common.sample")}</span>;
+  return <span className={`rounded-full bg-gold-tint px-2 py-0.5 text-xs font-semibold text-gold ${className}`}>{t("common.sample")}</span>;
 }
 
 export function Availability({ available }: { available: boolean | null }) {
   const color = available === null ? "text-gold" : available ? "text-emerald" : "text-clay";
-  return <span className={`text-[13px] font-medium ${color}`}>{availabilityLabel(available)}</span>;
+  return (
+    <span className={`flex items-center gap-1.5 text-[13px] font-medium ${color}`}>
+      <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" /> {availabilityLabel(available)}
+    </span>
+  );
 }
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
@@ -49,7 +53,7 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
 };
 
 export function OrderBadge({ status }: { status: OrderStatus }) {
-  return <span className={`rounded px-2 py-0.5 text-[13px] font-semibold ${STATUS_STYLES[status]}`}>{orderLabel(status)}</span>;
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold ${STATUS_STYLES[status]}`}>{orderLabel(status)}</span>;
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -65,12 +69,100 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
   );
 }
 
-export function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+export function Empty({ icon: Icon, title, text, children }: { icon?: LucideIcon; title: string; text: string; children?: ReactNode }) {
   return (
-    <div className="px-6 py-14 text-center">
-      <p className="font-semibold">{title}</p>
-      <p className="mx-auto mt-1 max-w-xs text-sm text-muted">{text}</p>
-      {children && <div className="mt-5">{children}</div>}
+    <div className="animate-rise px-4 py-12 text-center">
+      {Icon && (
+        <span className="mx-auto mb-4 grid size-16 place-items-center rounded-card bg-forest-tint text-forest">
+          <Icon size={28} strokeWidth={1.7} />
+        </span>
+      )}
+      <p className="text-lg font-semibold text-balance">{title}</p>
+      <p className="mx-auto mt-1 max-w-xs text-[15px] text-pretty text-muted">{text}</p>
+      {children && <div className="mt-6">{children}</div>}
+    </div>
+  );
+}
+
+/** One row of choices. Counts sit on the corner, so four long labels still fit a small phone. */
+export function Segments<T extends string>({ items, active, onChange }: { items: { id: T; label: string; count?: number }[]; active?: T; onChange: (id: T) => void }) {
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    current.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+  return (
+    <div className="no-scrollbar mt-4 flex gap-1 overflow-x-auto rounded-control bg-line/60 p-1">
+      {items.map(({ id, label, count }) => (
+        <button
+          key={id}
+          ref={active === id ? current : undefined}
+          type="button"
+          aria-current={active === id ? "page" : undefined}
+          onClick={() => onChange(id)}
+          className={`relative min-h-12 flex-auto shrink-0 rounded-[11px] font-semibold whitespace-nowrap ${items.length > 3 ? "px-1.5 text-[13px]" : "px-3 text-sm"} transition duration-200 ${active === id ? "bg-surface text-forest shadow-card" : "text-muted"}`}
+        >
+          {label}
+          {Boolean(count) && <span className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-saffron px-1 text-[11px] leading-none text-ink">{count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Slides up from the bottom. Closes on the cross, the back key and a tap outside. */
+export function Sheet({ title, text, onClose, children }: { title: string; text?: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
+      aria-label={title}
+      className="sheet mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface text-ink backdrop:bg-ink/50"
+    >
+      <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-semibold">{title}</h2>
+            {text && <p className="mt-0.5 text-sm text-muted">{text}</p>}
+          </div>
+          <button type="button" onClick={() => dialog.current?.close()} aria-label={t("common.close")} className="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center">
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** Keeps what most people do not need one tap away. */
+export function More({ label, open, children }: { label: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open}>
+      <summary className="flex min-h-12 items-center justify-between gap-3 font-semibold text-forest">
+        {label} <ChevronDown size={18} className="chevron shrink-0 transition-transform duration-200" />
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+export function CardSkeletons({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="mt-4 grid grid-cols-2 gap-3">
+      {[0, 1, 2, 3].map((item) => (
+        <div key={item} className="panel overflow-hidden">
+          <div className="skeleton aspect-square" />
+          <div className="space-y-2 p-3">
+            <div className="skeleton h-4 rounded" />
+            <div className="skeleton h-4 w-2/3 rounded" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

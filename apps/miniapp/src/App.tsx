@@ -163,21 +163,27 @@ export default function App() {
     };
   }, []);
 
-  const isTab = TABS.some((tab) => tab.view.name === view.name);
+  const tabIndex = TABS.findIndex((tab) => tab.view.name === view.name);
+  const isTab = tabIndex >= 0;
   return (
     <SharedContext value={shared}>
-      <div className={`mx-auto min-h-dvh max-w-lg bg-ivory ${isTab ? "pb-16" : ""}`}>
+      <div className={`mx-auto min-h-dvh max-w-lg bg-ivory ${isTab ? "pb-24" : ""}`}>
         {!online && <p role="status" className="bg-gold-tint px-4 py-2.5 text-sm text-gold">{t("common.offline")}</p>}
         <Screen key={language} view={view} />
       </div>
       {isTab && (
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg bg-linear-to-t from-ivory from-40% to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:pointer-events-auto">
           {compared.length > 0 && view.name === "home" && (
-            <button type="button" onClick={() => go({ name: "compare" })} className="btn-primary mx-4 mb-3 flex w-[calc(100%-2rem)] shadow-lg">
+            <button type="button" onClick={() => go({ name: "compare" })} className="btn animate-rise mb-2.5 flex w-full bg-saffron text-ink shadow-float">
               <Scale size={18} /> {compared.length === 1 ? t("compare.oneMore") : t("compare.button", { n: compared.length })}
             </button>
           )}
-          <nav className="grid h-16 grid-cols-4 border-t border-line bg-surface">
+          <nav className="relative grid h-16 grid-cols-4 rounded-[22px] bg-surface p-1.5 shadow-float">
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/4)] rounded-2xl bg-forest-deep transition-transform duration-300 ease-out-soft"
+              style={{ transform: `translateX(${tabIndex * 100}%)` }}
+            />
             {TABS.map(({ view: target, label, icon: Icon }) => {
               const active = view.name === target.name;
               return (
@@ -186,9 +192,9 @@ export default function App() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => !active && go(target)}
-                  className={`flex flex-col items-center justify-center gap-0.5 text-[13px] font-medium ${active ? "text-forest" : "text-muted"}`}
+                  className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors duration-200 ${active ? "text-ivory" : "text-muted"}`}
                 >
-                  <Icon size={21} strokeWidth={active ? 2.4 : 1.8} /> {t(label)}
+                  <Icon size={20} strokeWidth={2} className={active ? "text-saffron" : ""} /> <span className="max-w-full truncate px-0.5">{t(label)}</span>
                 </button>
               );
             })}

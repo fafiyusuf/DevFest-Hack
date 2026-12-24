@@ -1,4 +1,4 @@
-import { MapPin, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowLeft, MapPin, MessageCircle, Sparkles, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { conditionLabel, etb, isIllustrative, shortDate, specLabel, specEntries, specValue, timeAgo } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
@@ -6,7 +6,7 @@ import { api, isPreview, type Explanation, type Product } from "../api";
 import PriceRangeBar from "../components/PriceRangeBar";
 import ProductCard, { CompareToggle } from "../components/ProductCard";
 import RequestSheet from "../components/RequestSheet";
-import { Availability, ErrorNote, Loading, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
+import { Availability, ErrorNote, Loading, More, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
 import { useShared } from "../nav";
 import { bindMainButton, hasMainButton } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
@@ -23,7 +23,7 @@ function Explain({ productId }: { productId: string }) {
   };
   if (state.result) {
     return (
-      <div className="space-y-2 rounded-card bg-forest-tint p-3.5 text-[15px]">
+      <div className="space-y-2 animate-rise rounded-card bg-forest-tint p-4 text-[15px]">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-forest">
           <Sparkles size={16} /> {t("product.explanation")}
         </p>
@@ -41,8 +41,8 @@ function Explain({ productId }: { productId: string }) {
   }
   return (
     <div className="space-y-2">
-      <button type="button" onClick={run} disabled={state.busy} className="btn-secondary w-full">
-        <Sparkles size={18} /> {t(state.busy ? "product.explaining" : "product.explain")}
+      <button type="button" onClick={run} disabled={state.busy} className="btn w-full bg-forest-tint text-forest">
+        <Sparkles size={18} className={state.busy ? "animate-pulse" : ""} /> {t(state.busy ? "product.explaining" : "product.explain")}
       </button>
       {state.error && <ErrorNote message={state.error} />}
     </div>
@@ -55,53 +55,59 @@ function Prices({ product }: { product: Product }) {
   if (!data) return null;
   const difference = data.stats ? Math.round((product.priceEtb / data.stats.median - 1) * 100) : 0;
   return (
-    <section>
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+    <section className="panel p-4">
+      <h2 className="flex flex-wrap items-center gap-2 text-[17px] font-semibold">
         {t("price.title")}
-        {data.confidence === "limited" && <span className="rounded bg-gold-tint px-1.5 py-0.5 text-xs font-semibold text-gold">{t("price.limited")}</span>}
+        {data.confidence === "limited" && <span className="rounded-full bg-gold-tint px-2 py-0.5 text-xs font-semibold text-gold">{t("price.limited")}</span>}
         {data.stats && data.includesSample && <SampleTag />}
       </h2>
       {data.stats ? (
-        <div className="mt-3">
+        <>
+          <p className={`mt-1 mb-3 text-lg font-bold ${difference > 0 ? "text-gold" : "text-emerald"}`}>{t(difference === 0 ? "price.same" : difference > 0 ? "price.above" : "price.below", { n: Math.abs(difference) })}</p>
           <PriceRangeBar {...data.stats} prices={data.listings.map((listing) => listing.priceEtb)} current={product.priceEtb} />
-          <p className="mt-3 font-semibold">{t(difference === 0 ? "price.same" : difference > 0 ? "price.above" : "price.below", { n: Math.abs(difference) })}</p>
-          <p className="mt-1 text-sm text-muted">
-            {t("price.summary", { count: data.count, shops: data.shopCount, median: etb(data.stats.median) })}{" "}
-            {t(data.match === "same_condition" ? "price.sameCondition" : "price.anyCondition")}{" "}
-            {data.oldest && data.newest && t("price.dates", { from: shortDate(data.oldest), to: shortDate(data.newest) })}
-          </p>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-3 text-sm text-muted">
             {t("price.disclaimer")} {data.includesSample && t("price.sampleNote")}
           </p>
-        </div>
+        </>
       ) : (
         <p className="mt-1 text-sm text-muted">{t("price.none", { n: data.minimumListings, shops: data.minimumShops })}</p>
       )}
       {data.listings.length > 0 && (
-        <ul className="mt-2 divide-y divide-line">
-          {data.listings.map((listing) => (
-            <li key={listing.id} className="flex min-h-12 items-center gap-3">
-              <button type="button" onClick={() => go({ name: "product", id: listing.id })} className="flex min-h-12 flex-1 items-center justify-between gap-3 text-left">
-                <span>
-                  {listing.shopName} <span className="text-[13px] text-muted">{conditionLabel(listing.condition)}, {shortDate(listing.confirmedAt)}</span>
-                </span>
-                <span className="shrink-0 font-semibold whitespace-nowrap">{etb(listing.priceEtb)}</span>
-              </button>
-              {listing.sourceUrl?.startsWith("https://") && (
-                <a href={listing.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-forest underline underline-offset-2">
-                  {t("price.source")}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2 border-t border-line">
+          <More label={t("price.others")}>
+            {data.stats && (
+              <p className="text-sm text-muted">
+                {t("price.summary", { count: data.count, shops: data.shopCount, median: etb(data.stats.median) })}{" "}
+                {t(data.match === "same_condition" ? "price.sameCondition" : "price.anyCondition")}{" "}
+                {data.oldest && data.newest && t("price.dates", { from: shortDate(data.oldest), to: shortDate(data.newest) })}
+              </p>
+            )}
+            <ul className="mt-1 divide-y divide-line">
+              {data.listings.map((listing) => (
+                <li key={listing.id} className="flex min-h-12 items-center gap-3">
+                  <button type="button" onClick={() => go({ name: "product", id: listing.id })} className="flex min-h-12 flex-1 items-center justify-between gap-3 text-left">
+                    <span>
+                      {listing.shopName} <span className="text-[13px] text-muted">{conditionLabel(listing.condition)}, {shortDate(listing.confirmedAt)}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold whitespace-nowrap">{etb(listing.priceEtb)}</span>
+                  </button>
+                  {listing.sourceUrl?.startsWith("https://") && (
+                    <a href={listing.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-forest underline underline-offset-2">
+                      {t("price.source")}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </More>
+        </div>
       )}
     </section>
   );
 }
 
 export default function ProductDetail({ id }: { id: string }) {
-  const { canOrder, go } = useShared();
+  const { canOrder, go, back } = useShared();
   const { data: product, error, loading, reload } = useLoad(() => api.product(id), `product-${id}`);
   const all = useLoad(api.products, "products");
   const [requesting, setRequesting] = useState(false);
@@ -135,62 +141,67 @@ export default function ProductDetail({ id }: { id: string }) {
 
   return (
     <>
-      <TopBar title={product.name}>
+      <div className="sticky top-0 z-20 flex h-0 justify-between px-3 *:mt-3">
+        <button type="button" onClick={back} aria-label={t("common.back")} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface/90 shadow-card transition duration-150 active:scale-90">
+          <ArrowLeft size={20} />
+        </button>
         <CompareToggle product={product} />
-      </TopBar>
-      <main className="pb-24">
+      </div>
+      <main className="pb-28">
         <div className="relative">
-          <ProductImage product={product} className="aspect-[4/3] w-full" />
+          <ProductImage product={product} className="aspect-square max-h-[52dvh] w-full" />
           {isIllustrative(product.imageUrl) && (
-            <span className="absolute bottom-3 left-3 rounded bg-surface px-2 py-1 text-[13px] font-medium">{t("common.illustrative")}</span>
+            <span className="absolute bottom-9 left-4 rounded-full bg-surface/90 px-3 py-1 text-[13px] font-medium">{t("common.illustrative")}</span>
           )}
         </div>
-        <div className="space-y-6 px-4 pt-4">
+        <div className="relative -mt-6 space-y-5 rounded-t-[28px] bg-ivory px-4 pt-6">
           <section>
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-xl leading-snug font-semibold">{product.name}</h2>
-              {product.isSample && <SampleTag className="mt-1 shrink-0" />}
-            </div>
-            <p className="mt-1 text-2xl font-bold text-forest">{etb(product.priceEtb)}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3">
-              <Availability available={product.available} />
-              <span className="text-[13px] text-muted">{conditionLabel(product.condition)}</span>
-              {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
+            <p className="flex items-center justify-between gap-3">
+              <span className="text-[28px] leading-none font-bold text-forest">{etb(product.priceEtb)}</span>
+              {product.isSample && <SampleTag className="shrink-0" />}
             </p>
-            {product.available === null && <p className="mt-1 text-sm text-muted">{t("product.askFirst")}</p>}
+            <h1 className="mt-2 text-xl leading-snug font-semibold break-words">{product.name}</h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+              <Availability available={product.available} />
+              <span>{conditionLabel(product.condition)}</span>
+              {product.confirmedAt && <span>{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
+            </p>
+            {product.available === null && <p className="mt-2 text-sm text-muted">{t("product.askFirst")}</p>}
           </section>
+
+          {!isPreview && <Explain key={`explain-${product.id}`} productId={product.id} />}
 
           <section>
             <h2 className="text-[17px] font-semibold">{t("product.specs")}</h2>
             {specs.length ? (
-              <dl className="mt-1 divide-y divide-line">
+              <dl className="mt-2 grid grid-cols-2 gap-2">
                 {specs.map(([key, value]) => (
-                  <div key={key} className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-muted">{specLabel(key)}</dt>
-                    <dd className="text-right font-medium">{specValue(key, value)}</dd>
+                  <div key={key} className="min-w-0 rounded-control bg-surface px-3.5 py-3 last:odd:col-span-2">
+                    <dt className="text-[13px] text-muted">{specLabel(key)}</dt>
+                    <dd className="font-semibold break-words">{specValue(key, value)}</dd>
                   </div>
                 ))}
               </dl>
             ) : (
               <p className="mt-1 text-sm text-muted">{t("product.noSpecs")}</p>
             )}
-            {product.description && <p className="mt-2 leading-relaxed whitespace-pre-wrap">{product.description}</p>}
-            {!isPreview && (
-              <div className="mt-3">
-                <Explain key={product.id} productId={product.id} />
-              </div>
-            )}
+            {product.description && <p className="mt-3 leading-relaxed break-words whitespace-pre-wrap">{product.description}</p>}
           </section>
 
-          <Prices key={product.id} product={product} />
+          <Prices key={`prices-${product.id}`} product={product} />
 
-          <section>
-            <h2 className="text-[17px] font-semibold">{t("product.soldBy", { shop: product.shop.name })}</h2>
-            {product.shop.location && (
-              <p className="mt-1 flex items-start gap-1.5 text-muted">
-                <MapPin size={16} className="mt-1 shrink-0" /> {product.shop.location}
-              </p>
-            )}
+          <section className="flex items-center gap-3 rounded-card bg-forest-tint p-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest text-surface">
+              <Store size={20} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-semibold break-words">{t("product.soldBy", { shop: product.shop.name })}</h2>
+              {product.shop.location && (
+                <p className="flex items-start gap-1 text-sm text-muted">
+                  <MapPin size={14} className="mt-0.5 shrink-0" /> {product.shop.location}
+                </p>
+              )}
+            </div>
           </section>
 
           {!canOrder && !isPreview && <TelegramOnly />}
@@ -208,7 +219,7 @@ export default function ProductDetail({ id }: { id: string }) {
         </div>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg gap-2 border-t border-line bg-ivory p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg gap-2 rounded-t-[22px] bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-float">
         <button type="button" disabled={!canOrder} onClick={() => go({ name: "ask", product })} className="btn-secondary flex-1 px-2">
           <MessageCircle size={18} className="shrink-0" /> {t("product.ask")}
         </button>

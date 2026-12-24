@@ -1,4 +1,4 @@
-import { Sparkles, X } from "lucide-react";
+import { Scale, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { availabilityLabel, conditionLabel, etb, specEntries, specLabel, specValue } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
@@ -51,7 +51,7 @@ export default function Compare() {
     return (
       <>
         <TopBar title={t("compare.title")} />
-        <Empty title={t(compared.length ? "compare.addOne" : "compare.nothing")} text={t("compare.hint")}>
+        <Empty icon={Scale} title={t(compared.length ? "compare.addOne" : "compare.nothing")} text={t("compare.hint")}>
           <button type="button" className="btn-primary" onClick={() => go({ name: "home" })}>
             {t("compare.browse")}
           </button>
@@ -79,7 +79,7 @@ export default function Compare() {
                 type="button"
                 onClick={() => toggleCompare(product)}
                 aria-label={t("compare.remove", { name: product.name, shop: product.shop.name })}
-                className="absolute top-1 right-1 grid size-9 place-items-center rounded-control bg-surface"
+                className="absolute top-1 right-1 grid size-11 place-items-center rounded-full bg-surface/90 shadow-card"
               >
                 <X size={16} />
               </button>
@@ -87,7 +87,7 @@ export default function Compare() {
           ))}
         </div>
 
-        <dl className="mt-4 divide-y divide-line border-y border-line">
+        <dl className="panel mt-4 divide-y divide-line px-4 py-1">
           {rows.map((row) => {
             const same = row.values.every((value) => value === row.values[0]);
             return (

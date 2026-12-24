@@ -1,7 +1,17 @@
 @import "../../shared/theme.css";
 
+/* The Mini App is held in one hand, so it is rounder than the seller website. */
+@theme {
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --color-saffron: #e6b04a;
+  --shadow-card: 0 1px 2px rgb(22 56 41 / 0.05), 0 6px 20px -8px rgb(22 56 41 / 0.14);
+  --shadow-float: 0 2px 6px rgb(22 56 41 / 0.08), 0 14px 34px -10px rgb(22 56 41 / 0.32);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-[15px] font-semibold transition-colors disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-4 text-[15px] font-semibold transition duration-150 active:scale-[0.97] disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-forest text-surface hover:bg-forest-deep;
@@ -10,11 +20,81 @@
   @apply btn border border-line bg-surface text-ink hover:border-forest;
 }
 @utility field {
-  @apply w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base outline-none placeholder:text-muted focus:border-forest;
+  @apply w-full rounded-control border border-line bg-surface px-3.5 py-3 text-base outline-none placeholder:text-muted focus:border-forest;
 }
 @utility panel {
-  @apply rounded-card border border-line bg-surface;
+  @apply rounded-card bg-surface shadow-card;
+}
+@utility chip {
+  @apply min-h-11 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-medium transition duration-150 active:scale-[0.97] aria-pressed:border-forest aria-pressed:bg-forest aria-pressed:text-surface;
 }
 @utility no-scrollbar {
   scrollbar-width: none;
+}
+
+/* The tibeb diamonds again, large and faint, as cloth behind the header. */
+@utility weave {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23e6b04a' stroke-width='1.5'%3E%3Cpath d='M36 4l32 32-32 32L4 36z'/%3E%3Cpath d='M36 18l18 18-18 18-18-18z'/%3E%3Cpath d='M36 30l6 6-6 6-6-6z' fill='%23e6b04a'/%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes weave-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* No fill mode: a transform left behind would trap fixed bars inside the element. */
+@utility animate-rise {
+  animation: rise 420ms var(--ease-out-soft);
+}
+@utility animate-weave {
+  animation: weave-in 900ms var(--ease-out-soft);
+}
+@utility skeleton {
+  background: linear-gradient(100deg, var(--color-line) 35%, var(--color-surface) 50%, var(--color-line) 65%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@layer components {
+  #root main {
+    animation: rise 420ms var(--ease-out-soft);
+  }
+  .sheet[open] {
+    animation: sheet-up 320ms var(--ease-out-soft);
+  }
+  .sheet[open]::backdrop {
+    animation: fade 200ms ease-out;
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  details[open] > summary .chevron {
+    transform: rotate(180deg);
+  }
 }

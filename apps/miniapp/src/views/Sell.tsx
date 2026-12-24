@@ -1,11 +1,11 @@
-import { Plus, Settings } from "lucide-react";
+import { MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Store } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { etb, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
 import type { SellerOrder } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
-import { Availability, Empty, ErrorNote, Loading, OrderBadge, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
+import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
 import { askToMessage, shareLink } from "../telegram";
 import ShopOpening, { loadRibbon } from "./ShopOpening";
@@ -48,13 +48,25 @@ export default function Sell({ tab }: { tab?: SellTab }) {
   if (!canOrder) {
     return (
       <main className="space-y-4 px-4 pt-4">
-        <h1 className="text-xl font-semibold">{t("sell.title")}</h1>
-        <p className="leading-relaxed">{t("sell.intro")}</p>
+        <Welcome />
         <TelegramOnly />
       </main>
     );
   }
   return <Seller tab={tab} />;
+}
+
+function Welcome() {
+  return (
+    <div className="relative overflow-hidden rounded-card bg-forest-deep p-5 text-ivory">
+      <div aria-hidden="true" className="weave animate-weave absolute inset-0 opacity-20 [mask-image:linear-gradient(230deg,black,transparent_60%)]" />
+      <div className="relative">
+        <Store size={28} className="text-saffron" />
+        <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight">{t("sell.title")}</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-pretty">{t("sell.intro")}</p>
+      </div>
+    </div>
+  );
 }
 
 function Seller({ tab }: { tab?: SellTab }) {
@@ -77,8 +89,7 @@ function Seller({ tab }: { tab?: SellTab }) {
   if (me.data.shop) return <Hub me={me.data} tab={tab ?? "products"} onChange={me.reload} />;
   return (
     <main className="space-y-4 px-4 pt-4 pb-6">
-      <h1 className="text-xl font-semibold">{t("sell.title")}</h1>
-      <p className="leading-relaxed">{t("sell.intro")}</p>
+      <Welcome />
       <ShopForm
         me={me.data}
         onSaved={(name) => {
@@ -129,7 +140,8 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) =
       <Labelled label={t("s.set.location")}>
         <input name="location" maxLength={160} defaultValue={shop?.location ?? ""} className="field" />
       </Labelled>
-      <div className="space-y-4 border-t border-line pt-4">
+      <More open={Boolean(shop)} label={[t("s.set.hours"), t("s.set.delivery"), t("s.set.payment")].join(" · ")}>
+       <div className="space-y-4 pt-1">
         <p className="text-sm text-muted">{t("sell.policies")}</p>
         <Labelled label={t("s.set.hours")}>
           <input name="openingHours" maxLength={160} defaultValue={shop?.openingHours ?? ""} className="field" />
@@ -139,7 +151,8 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) =
             <textarea name={name} rows={2} maxLength={600} defaultValue={shop?.[name] ?? ""} placeholder={t(hint)} className="field" />
           </Labelled>
         ))}
-      </div>
+       </div>
+      </More>
       {error && <ErrorNote message={error} />}
       <button type="submit" disabled={busy} className="btn-primary w-full">
         {t(shop ? "s.set.save" : "sell.open")}
@@ -185,7 +198,7 @@ function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => vo
   return (
     <main className="px-4 pt-4 pb-6">
       <div className="flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold">{me.shop.name}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">{me.shop.name}</h1>
         {me.shop.isSample && <SampleTag />}
         {me.role === "owner" && (
           <button type="button" aria-label={t("s.nav.settings")} onClick={() => go({ name: "sellShop" })} className="grid size-11 place-items-center">
@@ -193,20 +206,7 @@ function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => vo
           </button>
         )}
       </div>
-      <div className="no-scrollbar mt-2 flex justify-between gap-4 overflow-x-auto border-b border-line">
-        {TABS.map(({ tab: name, label }) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={tab === name ? "page" : undefined}
-            onClick={() => replace({ name: "sell", tab: name })}
-            className={`min-h-11 shrink-0 border-b-2 text-[15px] font-semibold whitespace-nowrap ${tab === name ? "border-forest text-forest" : "border-transparent text-muted"}`}
-          >
-            {t(label)}
-            {Boolean(waiting[name]) && <span className="ml-1 rounded-full bg-gold-tint px-1.5 text-[13px] text-gold">{waiting[name]}</span>}
-          </button>
-        ))}
-      </div>
+      <Segments items={TABS.map(({ tab: id, label }) => ({ id, label: t(label), count: waiting[id] }))} active={tab} onChange={(name) => replace({ name: "sell", tab: name })} />
       <div className="pt-4">
         {tab === "products" && <Products from={products} me={me} />}
         {tab === "orders" && <Orders from={orders} />}
@@ -235,7 +235,7 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
     <Loaded from={from}>
       {(rows) =>
         !rows.length ? (
-          <Empty title={t("s.prod.none")} text={t("sell.first")}>
+          <Empty icon={Package} title={t("s.prod.none")} text={t("sell.first")}>
             {add}
           </Empty>
         ) : (
@@ -246,9 +246,9 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
                 <ErrorNote message={error} />
               </div>
             )}
-            <ul className="mt-2 divide-y divide-line">
+            <ul className="mt-4 space-y-3">
               {rows.map((product) => (
-                <li key={product.id} className="py-4">
+                <li key={product.id} className="panel p-3">
                   <button type="button" onClick={() => go({ name: "sellProduct", product })} className="flex w-full gap-3 text-left">
                     <ProductImage product={product} className="size-16 shrink-0 rounded-control" />
                     <span className="min-w-0 flex-1">
@@ -260,7 +260,7 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
                       </span>
                     </span>
                   </button>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-3 flex gap-2 *:min-w-0 *:flex-1 *:px-2">
                     <button
                       type="button"
                       disabled={busy}
@@ -311,7 +311,7 @@ function OrderRow({ order, onChange }: { order: SellerOrder; onChange: () => Pro
   }
 
   return (
-    <li className="py-4">
+    <li className="panel p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="leading-snug font-semibold">
           {order.quantity} × {order.product.name}
@@ -344,7 +344,7 @@ function OrderRow({ order, onChange }: { order: SellerOrder; onChange: () => Pro
         </button>
       )}
       {decision && (
-        <div className="mt-3 space-y-2 rounded-card border border-line bg-surface p-3">
+        <div className="mt-3 space-y-2 rounded-control bg-ivory p-3">
           <p className="font-semibold">{t(DECISIONS[decision].title)}</p>
           {decision === "confirmed" && order.product.available !== true && <p className="text-sm text-gold">{t("s.ord.notAvailable")}</p>}
           <Labelled label={t("s.ord.note")}>
@@ -374,11 +374,11 @@ function Orders({ from }: { from: From<SellerOrder[]> }) {
     <Loaded from={from}>
       {(rows) =>
         !rows.length ? (
-          <Empty title={t("activity.noRequests")} text={t("s.over.noneText")} />
+          <Empty icon={ReceiptText} title={t("activity.noRequests")} text={t("s.over.noneText")} />
         ) : (
           <>
             <p className="text-sm text-muted">{t("s.ord.text")}</p>
-            <ul className="divide-y divide-line">
+            <ul className="mt-3 space-y-3">
               {rows.map((order) => (
                 <OrderRow key={order.id} order={order} onChange={from.reload} />
               ))}
@@ -396,12 +396,12 @@ function Questions({ from }: { from: From<Awaited<ReturnType<typeof merchant.thr
     <Loaded from={from}>
       {(rows) =>
         !rows.length ? (
-          <Empty title={t("s.enq.none")} text={t("s.enq.noneText")} />
+          <Empty icon={MessageCircle} title={t("s.enq.none")} text={t("s.enq.noneText")} />
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="mt-3 space-y-3">
             {rows.map((thread) => (
               <li key={thread.id}>
-                <button type="button" onClick={() => go({ name: "sellThread", id: thread.id })} className="w-full py-4 text-left">
+                <button type="button" onClick={() => go({ name: "sellThread", id: thread.id })} className="panel w-full p-4 text-left transition-transform duration-150 active:scale-[0.98]">
                   <span className="flex justify-between gap-2">
                     <span className="truncate font-semibold">{thread.shopperName ?? t("s.shopper")}</span>
                     <span className="shrink-0 text-[13px] text-muted">{timeAgo(thread.updatedAt)}</span>
@@ -486,13 +486,13 @@ function Imports({ products, onChange }: { products: SellerProduct[]; onChange: 
     <Loaded from={posts}>
       {(rows) =>
         !rows.length ? (
-          <Empty title={t("sell.noPosts")} text={t("sell.noPostsText")} />
+          <Empty icon={Rss} title={t("sell.noPosts")} text={t("sell.noPostsText")} />
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="mt-3 space-y-3">
             {rows.map((post) => {
               const product = listed(post);
               return (
-                <li key={post.id} className="space-y-2 py-4">
+                <li key={post.id} className="panel space-y-2 p-4">
                   <p className="flex justify-between gap-2 text-[13px] text-muted">
                     <span className={post.status === "changed" ? "font-semibold text-gold" : ""}>{post.status === "changed" ? t("sell.changed") : timeAgo(post.observedAt)}</span>
                     <a href={post.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-forest underline underline-offset-2">
