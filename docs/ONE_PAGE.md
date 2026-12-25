@@ -4,7 +4,7 @@
 
 **The job.** Shopping across Telegram shops means scrolling through posts, comparing offers by hand, and asking each seller the same questions. Gebeya lets a buyer describe a need in Amharic or English, compare options, and send a request without leaving Telegram. Shop owners bring their catalogues into that same Mini App.
 
-**One journey.** A seller adds a product or approves a draft from their public channel. A buyer searches, compares, asks, and sends a request. The agent answers from that shop's listings and policies; when a fact is missing, it asks the owner. The owner replies and decides on the request. A request is not a completed sale.
+**One journey.** A seller adds a product or approves a draft from their public channel. A buyer searches, compares, asks, and sends a request. The agent answers from that shop's listings and policies; when a fact is missing, it asks the owner. When accepting, the owner supplies pickup or delivery, payment method, and handoff details. The buyer sees them in Requests, the product conversation, and a Telegram notice when available. The agent reads the current order before answering a follow-up. A request is not a completed sale or a recorded payment.
 
 **Main features built**
 

@@ -84,10 +84,28 @@ export async function runAgent(provider: AiProvider | null, request: AgentReques
 
   if (product && request.conversationId) context.offeredEtb = await offeredPrice({ id: request.conversationId }, product);
 
+  // A conversation belongs to one shopper and one product. Give the agent that shopper's
+  // latest request so follow-up questions never restart the order or invent handoff details.
+  const latestOrder = request.customer && request.productId
+    ? await prisma.orderRequest.findFirst({
+        where: { productId: request.productId, telegramUserId: request.customer.id },
+        orderBy: { createdAt: "desc" },
+        select: { status: true, quantity: true, priceEtb: true, sellerNote: true, product: { select: { name: true } } },
+      })
+    : null;
+
   const facts = {
     shop: shopFacts(shop),
     // The seller's limit itself is never in here.
     productInQuestion: product && { ...forAgent(product), negotiable: await canBargain(product) },
+    latestOrder: latestOrder && {
+      status: latestOrder.status,
+      productName: latestOrder.product.name,
+      quantity: latestOrder.quantity,
+      unitPriceEtb: latestOrder.priceEtb,
+      sellerNextSteps: latestOrder.sellerNote,
+      paymentRecordedByGebeya: false,
+    },
     ...(context.offeredEtb ? { priceAlreadyOfferedToThisCustomerEtb: context.offeredEtb } : {}),
   };
   const own = groundingSource(facts);

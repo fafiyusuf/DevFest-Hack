@@ -244,7 +244,11 @@ async function onButton(provider: AiProvider | null, query: { id: string; from: 
     }
   } catch (error) {
     if (!(error instanceof HttpError) && !(error instanceof AiError)) throw error;
-    await send(chat, t(language, error instanceof HttpError && error.status === 409 ? "bot.alreadyDone" : "bot.tryAgain"));
+    await send(
+      chat,
+      t(language, action === "order" && error instanceof HttpError && error.status === 422 ? "bot.orderPlanRequired" : error instanceof HttpError && error.status === 409 ? "bot.alreadyDone" : "bot.tryAgain"),
+      action === "order" && error instanceof HttpError && error.status === 422 ? { buttons: openApp(language, "?sell=orders", "s.nav.orders") } : undefined,
+    );
   }
 }
 

@@ -1062,7 +1062,7 @@ export const openApiSpec = {
     "/api/seller/orders/{id}": {
       patch: {
         tags: ["Seller Dashboard"],
-        summary: "Update order request status",
+        summary: "Update order request status (confirmation requires pickup/delivery and payment next steps in sellerNote)",
         security: sellerAuth,
         parameters: [idParam("Order request ID")],
         requestBody: jsonBody({
@@ -1076,6 +1076,24 @@ export const openApiSpec = {
         responses: {
           200: okJson("Updated order request", { type: "object" }),
           404: err("Order not found"),
+          422: err("Confirmation needs clear handoff steps"),
+        },
+      },
+    },
+    "/api/seller/orders/{id}/handoff": {
+      patch: {
+        tags: ["Seller Dashboard"],
+        summary: "Add or revise the handoff on an accepted request",
+        security: sellerAuth,
+        parameters: [idParam("Order request ID")],
+        requestBody: jsonBody({
+          type: "object",
+          required: ["sellerNote"],
+          properties: { sellerNote: { type: "string", minLength: 20, maxLength: 500 } },
+        }),
+        responses: {
+          200: okJson("Updated accepted request", { type: "object" }),
+          404: err("Accepted request not found"),
         },
       },
     },

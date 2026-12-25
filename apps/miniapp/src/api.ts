@@ -183,6 +183,8 @@ export const merchant = {
   orders: () => sell<SellerOrder[]>("/seller/orders"),
   decide: (orderId: string, status: "confirmed" | "rejected" | "cancelled", sellerNote: string | null) =>
     sell<SellerOrder>(`/seller/orders/${id(orderId)}`, { method: "PATCH", body: { status, sellerNote } }),
+  updateHandoff: (orderId: string, sellerNote: string) =>
+    sell<SellerOrder>(`/seller/orders/${id(orderId)}/handoff`, { method: "PATCH", body: { sellerNote } }),
   threads: () => sell<SellerThread[]>("/seller/conversations"),
   reply: (threadId: string, text: string) => sell<SellerThread>(`/seller/conversations/${id(threadId)}/messages`, { body: { text } }),
   handBack: (threadId: string) => sell<SellerThread>(`/seller/conversations/${id(threadId)}`, { method: "PATCH", body: { status: "ai" } }),

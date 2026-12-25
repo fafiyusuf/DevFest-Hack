@@ -1,19 +1,21 @@
-import { Alert, App, Button, Input, Modal, Segmented } from "antd";
+import { Alert, App, Button, Input, Modal, Segmented, Select } from "antd";
 import { useState } from "react";
 import { etb, timeAgo } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
+import { defaultPayment, orderHandoff, paymentOptions, type HandoffMethod, type PaymentMethod } from "../../../shared/orderHandoff";
 import type { OrderStatus } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { api, errorText, type Order } from "../api";
 import { useSession } from "../nav";
 import { Empty, Loaded, OrderTag, PageHeader, StockTag, Thumb } from "../ui";
 
-type Decision = { order: Order; status: "confirmed" | "rejected" | "cancelled" };
+type Decision = { order: Order; status: "confirmed" | "rejected" | "cancelled" | "handoff" };
 
 const DIALOG: Record<Decision["status"], { title: TextKey; button: TextKey; hint: TextKey }> = {
   confirmed: { title: "s.ord.acceptTitle", button: "bot.accept", hint: "s.ord.acceptHint" },
   rejected: { title: "s.ord.rejectTitle", button: "bot.reject", hint: "s.ord.rejectHint" },
   cancelled: { title: "s.ord.cancelTitle", button: "activity.cancel", hint: "s.ord.cancelHint" },
+  handoff: { title: "s.ord.editSteps", button: "s.ord.saveSteps", hint: "s.ord.detailsHint" },
 };
 
 const TABS: { value: string; label: TextKey; statuses: OrderStatus[] }[] = [
@@ -29,15 +31,22 @@ export default function Orders() {
   const [tab, setTab] = useState("open");
   const [decision, setDecision] = useState<Decision | null>(null);
   const [note, setNote] = useState("");
+  const [method, setMethod] = useState<HandoffMethod>("pickup");
+  const [payment, setPayment] = useState<PaymentMethod>("cashPickup");
+  const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function decide(order: Order, status: Exclude<OrderStatus, "pending">, sellerNote?: string | null) {
+  const handoff = () => orderHandoff(method, payment, details);
+
+  async function decide(order: Order, status: Decision["status"] | "under_review", sellerNote?: string | null) {
     setBusy(true);
     try {
-      await api.decide(order.id, status, sellerNote);
+      if (status === "handoff") await api.updateHandoff(order.id, handoff());
+      else await api.decide(order.id, status, status === "confirmed" ? handoff() : sellerNote);
       void message.success(t("s.ord.updated"));
       setDecision(null);
       setNote("");
+      setDetails("");
     } catch (cause) {
       void message.error(errorText(cause));
     }
@@ -110,9 +119,14 @@ export default function Orders() {
                             </span>
                           </>
                         ) : (
-                          <Button danger disabled={busy} onClick={() => setDecision({ order, status: "cancelled" })}>
-                            {t("activity.cancel")}
-                          </Button>
+                          <>
+                            <Button disabled={busy} onClick={() => setDecision({ order, status: "handoff" })}>
+                              {t(order.sellerNote ? "s.ord.editSteps" : "s.ord.addSteps")}
+                            </Button>
+                            <Button danger disabled={busy} onClick={() => setDecision({ order, status: "cancelled" })}>
+                              {t("activity.cancel")}
+                            </Button>
+                          </>
                         )}
                       </div>
                     )}
@@ -128,7 +142,7 @@ export default function Orders() {
         title={decision && t(DIALOG[decision.status].title)}
         okText={decision && t(DIALOG[decision.status].button)}
         cancelText={t("s.goBack")}
-        okButtonProps={{ danger: decision?.status !== "confirmed", loading: busy }}
+        okButtonProps={{ danger: decision?.status === "rejected" || decision?.status === "cancelled", loading: busy, disabled: (decision?.status === "confirmed" || decision?.status === "handoff") && details.trim().length < 10 }}
         onOk={() => decision && decide(decision.order, decision.status, note.trim() || null)}
         onCancel={() => {
           setDecision(null);
@@ -143,10 +157,23 @@ export default function Orders() {
             {decision.status === "confirmed" && decision.order.product.available !== true && (
               <Alert type="warning" showIcon title={t("s.ord.notAvailable")} style={{ marginBottom: 12 }} />
             )}
-            <label htmlFor="seller-note" className="mb-1.5 block font-medium">
-              {t("s.ord.note")}
-            </label>
-            <Input.TextArea id="seller-note" rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t(DIALOG[decision.status].hint)} />
+            {decision.status === "confirmed" || decision.status === "handoff" ? (
+              <div className="space-y-3">
+                <label className="block font-medium">{t("s.ord.method")}
+                  <Select className="mt-1 w-full" value={method} onChange={(value) => { setMethod(value); setPayment(defaultPayment(value)); }} options={[{ value: "pickup", label: t("s.ord.pickup") }, { value: "delivery", label: t("s.ord.delivery") }]} />
+                </label>
+                <label className="block font-medium">{t("s.ord.payment")}
+                  <Select className="mt-1 w-full" value={payment} onChange={setPayment} options={paymentOptions(method)} />
+                </label>
+                <label htmlFor="handoff-details" className="block font-medium">{t("s.ord.details")}</label>
+                <Input.TextArea id="handoff-details" rows={3} maxLength={350} value={details} onChange={(event) => setDetails(event.target.value)} placeholder={t("s.ord.detailsHint")} />
+              </div>
+            ) : (
+              <>
+                <label htmlFor="seller-note" className="mb-1.5 block font-medium">{t("s.ord.note")}</label>
+                <Input.TextArea id="seller-note" rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t(DIALOG[decision.status].hint)} />
+              </>
+            )}
           </>
         )}
       </Modal>

@@ -13,7 +13,7 @@ import { requireOwner, requireSeller, sellerForShop, signIn, signOut, startSessi
 import { LANGUAGES } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
 import { agentTestLimit, importLimit, loginLimit } from "../limits.js";
-import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
+import { decideOrder, OPEN_STATUSES, sellerOrder, updateOrderHandoff } from "../orders.js";
 import { startTrial } from "../pro.js";
 import { createProduct, optionalText, productInput, sellerProduct, updateProduct } from "../products.js";
 import { disconnectChannel, dismissImport, importPage, openImports, publishImport } from "../telegram/channel.js";
@@ -243,6 +243,11 @@ export function sellerRoutes(provider: AiProvider | null) {
       request.body,
     );
     response.json(await decideOrder(param(request, "id"), request.seller!.shopId, input.status, input.sellerNote));
+  });
+
+  router.patch("/orders/:id/handoff", async (request, response) => {
+    const { sellerNote } = parse(z.object({ sellerNote: z.string().trim().min(20).max(500) }), request.body);
+    response.json(await updateOrderHandoff(param(request, "id"), request.seller!.shopId, sellerNote));
   });
 
   // Enquiries

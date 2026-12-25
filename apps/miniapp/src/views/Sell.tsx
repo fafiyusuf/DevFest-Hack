@@ -2,6 +2,7 @@ import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, Receipt
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { etb, longDate, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
+import { defaultPayment, orderHandoff, paymentOptions, type HandoffMethod, type PaymentMethod } from "../../../shared/orderHandoff";
 import type { SellerOrder } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type Account, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
@@ -459,18 +460,25 @@ const DECISIONS = {
   confirmed: { title: "s.ord.acceptTitle", hint: "s.ord.acceptHint", button: "bot.accept" },
   rejected: { title: "s.ord.rejectTitle", hint: "s.ord.rejectHint", button: "bot.reject" },
   cancelled: { title: "s.ord.cancelTitle", hint: "s.ord.cancelHint", button: "activity.cancelYes" },
+  handoff: { title: "s.ord.editSteps", hint: "s.ord.detailsHint", button: "s.ord.saveSteps" },
 } as const;
 
 function OrderRow({ order, onChange }: { order: SellerOrder; onChange: () => Promise<void> }) {
   const [decision, setDecision] = useState<keyof typeof DECISIONS | null>(null);
   const [note, setNote] = useState("");
+  const [method, setMethod] = useState<HandoffMethod>("pickup");
+  const [payment, setPayment] = useState<PaymentMethod>("cashPickup");
+  const [details, setDetails] = useState("");
   const { busy, error, run } = useAction();
   const open = order.status === "pending" || order.status === "under_review";
 
+  const handoff = () => orderHandoff(method, payment, details);
+
   async function decide(status: keyof typeof DECISIONS) {
-    if (await run(() => merchant.decide(order.id, status, note.trim() || null))) {
+    if (await run(() => status === "handoff" ? merchant.updateHandoff(order.id, handoff()) : merchant.decide(order.id, status, status === "confirmed" ? handoff() : note.trim() || null))) {
       setDecision(null);
       setNote("");
+      setDetails("");
     }
     // Also after a failure: the shopper may have cancelled in the meantime.
     void onChange();
@@ -506,19 +514,43 @@ function OrderRow({ order, onChange }: { order: SellerOrder; onChange: () => Pro
         </div>
       )}
       {!decision && order.status === "confirmed" && (
-        <button type="button" onClick={() => setDecision("cancelled")} className="min-h-10 text-sm font-semibold text-clay">
-          {t("activity.cancel")}
-        </button>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <button type="button" onClick={() => setDecision("handoff")} className="min-h-10 text-sm font-semibold text-forest">
+            {t(order.sellerNote ? "s.ord.editSteps" : "s.ord.addSteps")}
+          </button>
+          <button type="button" onClick={() => setDecision("cancelled")} className="min-h-10 text-sm font-semibold text-clay">
+            {t("activity.cancel")}
+          </button>
+        </div>
       )}
       {decision && (
         <div className="mt-3 space-y-2 rounded-control bg-ivory p-3">
           <p className="font-semibold">{t(DECISIONS[decision].title)}</p>
           {decision === "confirmed" && order.product.available !== true && <p className="text-sm text-gold">{t("s.ord.notAvailable")}</p>}
-          <Labelled label={t("s.ord.note")}>
-            <textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t(DECISIONS[decision].hint)} className="field" />
-          </Labelled>
+          {decision === "confirmed" || decision === "handoff" ? (
+            <>
+              <Labelled label={t("s.ord.method")}>
+                <select className="field" value={method} onChange={(event) => { const next = event.target.value as HandoffMethod; setMethod(next); setPayment(defaultPayment(next)); }}>
+                  <option value="pickup">{t("s.ord.pickup")}</option>
+                  <option value="delivery">{t("s.ord.delivery")}</option>
+                </select>
+              </Labelled>
+              <Labelled label={t("s.ord.payment")}>
+                <select className="field" value={payment} onChange={(event) => setPayment(event.target.value as typeof payment)}>
+                  {paymentOptions(method).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </Labelled>
+              <Labelled label={t("s.ord.details")}>
+                <textarea rows={3} maxLength={350} value={details} onChange={(event) => setDetails(event.target.value)} placeholder={t("s.ord.detailsHint")} className="field" />
+              </Labelled>
+            </>
+          ) : (
+            <Labelled label={t("s.ord.note")}>
+              <textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t(DECISIONS[decision].hint)} className="field" />
+            </Labelled>
+          )}
           <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => void decide(decision)} className="btn-primary flex-1">
+            <button type="button" disabled={busy || ((decision === "confirmed" || decision === "handoff") && details.trim().length < 10)} onClick={() => void decide(decision)} className="btn-primary flex-1">
               {t(DECISIONS[decision].button)}
             </button>
             <button type="button" onClick={() => setDecision(null)} className="btn-secondary flex-1">

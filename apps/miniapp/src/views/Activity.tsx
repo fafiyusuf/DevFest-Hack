@@ -7,7 +7,7 @@ import { Empty, ErrorNote, Loading, OrderBadge, ProductImage, Segments, Telegram
 import { useShared, type ActivityTab, type View } from "../nav";
 import { useLoad } from "../../../shared/useLoad";
 
-function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
+function OrderRow({ order, threadId, onChange }: { order: Order; threadId?: string; onChange: () => void }) {
   const { go } = useShared();
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -48,7 +48,12 @@ function OrderRow({ order, onChange }: { order: Order; onChange: () => void }) {
           <span className="font-semibold">{t("activity.fromShop")}</span> {order.sellerNote}
         </p>
       )}
-      {order.status === "confirmed" && <p className="mt-2 text-sm text-muted">{t("activity.confirmed")}</p>}
+      {order.status === "confirmed" && !order.sellerNote && <p className="mt-2 text-sm text-muted">{t("activity.confirmed")}</p>}
+      {order.status === "confirmed" && (
+        <button type="button" onClick={() => go(threadId ? { name: "thread", id: threadId } : { name: "product", id: order.product.id })} className="mt-2 min-h-10 text-sm font-semibold text-forest underline underline-offset-2">
+          {t("thread.input")}
+        </button>
+      )}
       {open && !confirming && (
         <button type="button" onClick={() => setConfirming(true)} className="mt-1 min-h-10 text-sm font-semibold text-clay">
           {t("activity.cancel")}
@@ -89,14 +94,14 @@ const WAITING: Record<Thread["status"], TextKey> = { ai: "thread.ai", needs_sell
 
 type Loaded<T> = ReturnType<typeof useLoad<T[]>>;
 
-function Requests({ from: { data, error, loading, reload } }: { from: Loaded<Order> }) {
+function Requests({ from: { data, error, loading, reload }, threads }: { from: Loaded<Order>; threads: Thread[] }) {
   if (loading) return <Loading label={t("activity.loading")} />;
   if (!data) return <ErrorNote message={error ?? ""} onRetry={reload} />;
   if (!data.length) return <NothingYet icon={ReceiptText} title={t("activity.noRequests")} text={t("activity.noRequestsText")} action="compare.browse" view={{ name: "home" }} />;
   return (
     <ul className="space-y-3">
       {data.map((order) => (
-        <OrderRow key={order.id} order={order} onChange={reload} />
+        <OrderRow key={order.id} order={order} threadId={threads.find((thread) => thread.product.id === order.product.id)?.id} onChange={reload} />
       ))}
     </ul>
   );
@@ -185,7 +190,7 @@ function WithShops({ tab }: { tab?: ActivityTab }) {
     if (!tab && ready) replace({ name: "activity", tab: newest });
   }, [tab, ready, newest, replace]);
 
-  return <Tabs tab={tab} counts={{ messages: threads.data?.length, requests: orders.data?.length }} messages={<Messages from={threads} />} requests={<Requests from={orders} />} />;
+  return <Tabs tab={tab} counts={{ messages: threads.data?.length, requests: orders.data?.length }} messages={<Messages from={threads} />} requests={<Requests from={orders} threads={threads.data ?? []} />} />;
 }
 
 function Tabs({ tab, counts = {}, messages, requests }: { tab?: ActivityTab; counts?: Partial<Record<ActivityTab, number>>; messages: ReactNode; requests: ReactNode }) {

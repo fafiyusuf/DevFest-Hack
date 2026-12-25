@@ -221,12 +221,48 @@ describe("order requests", () => {
     expect(inbox.body).toMatchObject([{ id: created.body.id, shopperName: "Hana", message: "Is Friday fine?" }]);
 
     const path = `/seller/orders/${created.body.id}`;
-    const decided = await call(path, { cookie: sellerA, method: "PATCH", body: { status: "confirmed", sellerNote: "Friday works" } });
+    expect((await call(path, { cookie: sellerA, method: "PATCH", body: { status: "confirmed" } })).status).toBe(422);
+    const plan = "Pickup at Bole on Friday after 10:00. Pay cash at pickup.";
+    const decided = await call(path, { cookie: sellerA, method: "PATCH", body: { status: "confirmed", sellerNote: plan } });
     expect(decided.status).toBe(200);
-    expect((await call("/orders", { as: hana })).body).toMatchObject([{ status: "confirmed", sellerNote: "Friday works" }]);
+    expect((await call("/orders", { as: hana })).body).toMatchObject([{ status: "confirmed", sellerNote: plan }]);
+
+    // An older accepted request may have no next-step note yet.
+    await prisma.orderRequest.update({ where: { id: created.body.id }, data: { sellerNote: null } });
+    const revised = "Delivery to Bole on Saturday for 200 ETB. Pay cash on delivery.";
+    expect((await call(`${path}/handoff`, { cookie: sellerA, method: "PATCH", body: { sellerNote: revised } })).body.sellerNote).toBe(revised);
+    expect((await call("/orders", { as: hana })).body[0].sellerNote).toBe(revised);
 
     expect((await call(path, { cookie: sellerA, method: "PATCH", body: { status: "rejected" } })).status).toBe(409);
     expect((await call(`/orders/${created.body.id}/cancel`, { as: hana, method: "POST" })).status).toBe(409);
+    expect((await call(path, { cookie: sellerA, method: "PATCH", body: { status: "cancelled", sellerNote: "Unable to deliver after all." } })).status).toBe(200);
+    expect((await call("/orders", { as: hana })).body[0]).toMatchObject({ status: "cancelled", sellerNote: "Unable to deliver after all." });
+  });
+
+  it("gives the agent the accepted order and prevents a duplicate when the shopper asks what is next", async () => {
+    const created = await request(hana);
+    const plan = "Pickup at Bole tomorrow afternoon. Pay cash when you collect it.";
+    await call(`/seller/orders/${created.body.id}`, { cookie: sellerA, method: "PATCH", body: { status: "confirmed", sellerNote: plan } });
+    agentSteps(
+      [["create_order_request", { product_id: laptop, qty: 2, note: null }]],
+      "Your request is confirmed. Pickup at Bole tomorrow afternoon; pay cash when you collect it.",
+    );
+    const thread = await call("/conversations", { as: hana, body: { productId: laptop, text: "so now?" } });
+    expect(thread.status).toBe(201);
+    expect(JSON.stringify(chat.mock.calls[0]?.[0].contents)).toContain(plan);
+    expect(thread.body.messages.at(-1).text).toContain("Pickup at Bole");
+    expect(await prisma.orderRequest.count({ where: { telegramUserId: "7", productId: laptop } })).toBe(1);
+  });
+
+  it("puts the seller's handoff into the existing shopper conversation", async () => {
+    agentSteps("This laptop is listed at 45,000 ETB.");
+    const thread = await call("/conversations", { as: hana, body: { productId: laptop, text: "What is the price?" } });
+    const order = await request(hana);
+    const plan = "Delivery to Bole tomorrow. Pay cash when it arrives.";
+    await call(`/seller/orders/${order.body.id}`, { cookie: sellerA, method: "PATCH", body: { status: "confirmed", sellerNote: plan } });
+    const updated = await call(`/conversations/${thread.body.id}`, { as: hana });
+    expect(updated.body.messages.at(-1)).toMatchObject({ role: "system" });
+    expect(updated.body.messages.at(-1).text).toContain(plan);
   });
 
   it("requires a verified shopper", async () => {
@@ -653,9 +689,16 @@ describe("Telegram", () => {
   it("lets the owner decide on an order, and tells the shopper", async () => {
     await call("/orders", { as: hana, body: { productId: laptop } });
     await vi.waitFor(() => expect(sent.some((item) => item.chatId === "600")).toBe(true));
-    const accept = sent.find((item) => item.chatId === "600")!.options!.buttons![0][0].callback_data!;
-    await press(600, accept);
+    const ownerNotice = sent.find((item) => item.chatId === "600")!;
+    expect(JSON.stringify(ownerNotice.options)).toContain("?sell=orders");
+    expect(JSON.stringify(ownerNotice.options)).not.toContain("order:confirmed");
+    const orderId = (await call("/seller/orders", { cookie: sellerA })).body[0].id;
+    await press(600, `order:confirmed:${orderId}`); // An old Telegram button cannot skip the handoff.
+    await vi.waitFor(() => expect(sent.some((item) => item.chatId === "600" && item.text.includes("pickup or delivery"))).toBe(true));
+    expect((await call("/orders", { as: hana })).body[0].status).toBe("pending");
+    await call(`/seller/orders/${orderId}`, { cookie: sellerA, method: "PATCH", body: { status: "confirmed", sellerNote: "Pickup at the shop tomorrow. Pay cash when you collect it." } });
     await vi.waitFor(() => expect(sent.some((item) => item.chatId === "7" && item.text.includes("accepted"))).toBe(true));
+    expect(JSON.stringify(sent.find((item) => item.chatId === "7")?.options)).toContain("?activity=requests");
     expect((await call("/orders", { as: hana })).body[0].status).toBe("confirmed");
     await prisma.shop.update({ where: { id: shopA }, data: { ownerTelegramId: null } });
   });
@@ -692,8 +735,9 @@ describe("selling from Telegram", () => {
     const order = await call("/orders", { as: hana, body: { productId: mine.id } });
     await vi.waitFor(() => expect(sent.some((item) => item.chatId === "700")).toBe(true));
     expect((await call("/seller/orders", { as: sara })).body).toHaveLength(1);
-    await call(`/seller/orders/${order.body.id}`, { as: sara, method: "PATCH", body: { status: "confirmed", sellerNote: "Come today" } });
-    expect((await call("/orders", { as: hana })).body[0]).toMatchObject({ status: "confirmed", sellerNote: "Come today" });
+    const plan = "Pickup from Sara's shop today. Pay cash when you arrive.";
+    await call(`/seller/orders/${order.body.id}`, { as: sara, method: "PATCH", body: { status: "confirmed", sellerNote: plan } });
+    expect((await call("/orders", { as: hana })).body[0]).toMatchObject({ status: "confirmed", sellerNote: plan });
   });
 
   it("lets a shop opened in Telegram use the dashboard, but not with a password", async () => {

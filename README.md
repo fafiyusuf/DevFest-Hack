@@ -72,7 +72,7 @@ To import from a shop's public channel, the owner adds the bot to the channel as
 
 A seller can also fill the shop from a public channel in one go: in the dashboard, open Import from Telegram and enter the channel's name. The server reads up to 100 posts from the public preview (`t.me/s/<channel>`), Gemini turns them into drafts, and each confirmed draft is saved and embedded like any other product. Posts are keyed by channel and post number, so importing again adds only new or edited ones. Products from the channels in `DEMO_CHANNELS` are always labelled as sample data.
 
-The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` or the button in the Sell tab to open the dashboard.
+The owner can then answer the agent's questions by replying to them, review orders and set pickup or delivery and payment steps, send a photo to draft a listing, and use `/login` or the button in the Sell tab to open the dashboard. Older accepted orders can have their next steps added or revised from Orders.
 
 ## One server for everything
 
@@ -113,7 +113,7 @@ docker run -p 3000:3000 --env-file production.env gebeya
 - The agent can only reach a customer through one checked tool, so its notes are never sent.
 - Price ranges need at least three comparable listings from at least two shops, confirmed in the last 45 days. Sample and real listings are never mixed. They describe listed prices, not market value.
 - A channel post becomes a draft. A price that is not in the post is removed, and phone numbers are removed before the text is stored or sent to a model.
-- An order is a request to the shop. The app takes no payments.
+- An order is a request to the shop. Before accepting it, the seller supplies pickup or delivery, a payment method, and next steps. The buyer sees these in Requests and the shop conversation, and the agent reads the order's current state. The app takes no payments and does not verify payment screenshots.
 
 ## Checks
 

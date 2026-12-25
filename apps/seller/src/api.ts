@@ -91,6 +91,7 @@ export const api = {
   orders: () => call<Order[]>("/orders"),
   decide: (id: string, status: Exclude<OrderStatus, "pending">, sellerNote?: string | null) =>
     call<Order>(`/orders/${id}`, "PATCH", { status, sellerNote }),
+  updateHandoff: (id: string, sellerNote: string) => call<Order>(`/orders/${id}/handoff`, "PATCH", { sellerNote }),
   threads: () => call<Thread[]>("/conversations"),
   reply: (id: string, text: string) => call<Thread>(`/conversations/${id}/messages`, "POST", { text }),
   setThreadStatus: (id: string, status: "seller" | "ai") => call<Thread>(`/conversations/${id}`, "PATCH", { status }),

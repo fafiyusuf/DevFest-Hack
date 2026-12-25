@@ -52,8 +52,8 @@ export const notifyOwnerOfOrder = (orderId: string) =>
     const agreed = order.listedPriceEtb === null ? "" : `\n${t(language, "s.ord.negotiated", { price: etb(order.listedPriceEtb) })}`;
     await telegram.client.send(shop.ownerTelegramId, `${text}${agreed}${order.message ? `\n\n“${order.message}”` : ""}`, {
       buttons: [
+        ...(openApp(language, "?sell=orders", "s.nav.orders") ?? []),
         [
-          { text: t(language, "bot.accept"), callback_data: `order:confirmed:${order.id}` },
           { text: t(language, "bot.reject"), callback_data: `order:rejected:${order.id}` },
         ],
       ],
@@ -84,8 +84,9 @@ export const notifyShopper = (conversationId: string, text: string) =>
 export const notifyShopperOfDecision = (orderId: string) =>
   quietly("Order decision", async () => {
     const order = await prisma.orderRequest.findUniqueOrThrow({ where: { id: orderId }, include: { product: { include: { shop: { select: { name: true } } } } } });
-    if (!telegram.client || !/^\d+$/.test(order.telegramUserId) || !["confirmed", "rejected"].includes(order.status)) return;
+    if (!telegram.client || !/^\d+$/.test(order.telegramUserId) || !["confirmed", "rejected", "cancelled"].includes(order.status)) return;
     const language = asLanguage((await prisma.telegramUser.findUnique({ where: { id: order.telegramUserId } }))?.language);
-    const text = t(language, order.status === "confirmed" ? "bot.orderAccepted" : "bot.orderRejected", { shop: order.product.shop.name, product: order.product.name });
-    await telegram.client.send(order.telegramUserId, order.sellerNote ? `${text}\n\n“${order.sellerNote}”` : text, { buttons: openApp(language) });
+    const text = t(language, order.status === "confirmed" ? "bot.orderAccepted" : order.status === "cancelled" ? "bot.orderCancelled" : "bot.orderRejected", { shop: order.product.shop.name, product: order.product.name });
+    const nextSteps = order.status === "confirmed" ? order.sellerNote || t(language, "activity.confirmed") : order.sellerNote;
+    await telegram.client.send(order.telegramUserId, nextSteps ? `${text}\n\n“${nextSteps}”` : text, { buttons: openApp(language, "?activity=requests", "activity.requests") });
   });

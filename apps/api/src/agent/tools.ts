@@ -218,6 +218,14 @@ const handlers: { [Name in ToolName]: (args: z.output<(typeof schemas)[Name]>, c
   async create_order_request({ product_id, qty, note }, context) {
     const [product] = await ownProducts([product_id], context);
     if (!product) return NOT_FOUND;
+    if (context.customer) {
+      const existing = await prisma.orderRequest.findFirst({
+        where: { productId: product_id, telegramUserId: context.customer.id, status: { in: ["pending", "under_review", "confirmed"] } },
+        orderBy: { createdAt: "desc" },
+        select: { status: true, sellerNote: true },
+      });
+      if (existing) return { created: false, alreadySubmitted: true, status: existing.status, sellerNextSteps: existing.sellerNote };
+    }
     if (product.available === false) return { error: "The shop marked this product as out of stock." };
     // Read again from the database, so the model cannot choose the price.
     const agreedPriceEtb = context.conversationId ? await offeredPrice({ id: context.conversationId }, product) : null;

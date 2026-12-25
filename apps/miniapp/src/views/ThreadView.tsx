@@ -4,7 +4,7 @@ import { etb } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
 import type { Message } from "../../../shared/types";
 import { api, type Product, type Thread } from "../api";
-import { ErrorNote, Loading, ProductImage, TopBar } from "../components/ui";
+import { ErrorNote, Loading, OrderBadge, ProductImage, TopBar } from "../components/ui";
 import { useShared } from "../nav";
 import { askToMessage } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
@@ -40,7 +40,7 @@ function Conversation({
   thread,
   send,
 }: {
-  product: Pick<Product, "name" | "priceEtb" | "imageUrl">;
+  product: Pick<Product, "id" | "name" | "priceEtb" | "imageUrl">;
   shopName: string;
   thread: Thread | undefined;
   send: (text: string) => Promise<void>;
@@ -48,6 +48,9 @@ function Conversation({
   const [text, setText] = useState("");
   const [sending, setSending] = useState("");
   const [error, setError] = useState("");
+  const { go } = useShared();
+  const orders = useLoad(api.orders, "orders", 8000);
+  const order = orders.data?.find((item) => item.product.id === product.id);
   const end = useRef<HTMLDivElement>(null);
   const messages = thread?.messages ?? [];
 
@@ -85,6 +88,22 @@ function Conversation({
           </div>
         </div>
       </div>
+
+      {order && (
+        <div className="sticky top-14 z-10 mx-auto w-full max-w-3xl bg-ivory px-4 pt-2 pb-1">
+          <div className="rounded-control border border-line bg-surface px-3 py-2.5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <OrderBadge status={order.status} />
+              <button type="button" onClick={() => go({ name: "activity", tab: "requests" })} className="text-sm font-semibold text-forest underline underline-offset-2">
+                {t("activity.requests")}
+              </button>
+            </div>
+            {order.status === "confirmed" && (
+              <p className="mt-1 line-clamp-1 text-sm text-muted">{order.sellerNote || t("activity.confirmed")}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-4 py-4" aria-live="polite">
         <p className="text-sm text-muted">{t("thread.intro")}</p>
