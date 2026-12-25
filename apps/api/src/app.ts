@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express from "express";
+import swaggerUi from "swagger-ui-express";
 import { z } from "zod";
 import type { AiProvider } from "./ai/provider.js";
 import { verifyInitData } from "./auth.js";
@@ -9,6 +10,7 @@ import { prisma } from "./db.js";
 import { env } from "./env.js";
 import { handleUpdate, secretMatches } from "./telegram/bot.js";
 import { errorHandler, HttpError } from "./http.js";
+import { openApiSpec } from "./openapi.js";
 import { merchantRoutes } from "./routes/merchant.js";
 import { sellerRoutes } from "./routes/seller.js";
 import { shopperRoutes } from "./routes/shopper.js";
@@ -25,6 +27,18 @@ export function createApp(provider: AiProvider | null) {
   app.use(express.json({ limit: "50kb" }));
 
   app.use("/api/sample-images", express.static(local("../public/sample-images/"), { maxAge: "7d" }));
+
+  app.get("/api/docs.json", (_request, response) => {
+    response.json(openApiSpec);
+  });
+  app.use(
+    "/api/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec, {
+      customSiteTitle: "Gebeya Mini App API",
+      swaggerOptions: { persistAuthorization: true, displayRequestDuration: true, docExpansion: "list" },
+    }),
+  );
 
   app.get("/api/health", async (_request, response) => {
     try {

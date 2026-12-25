@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
-/** In the order people see them. */
+/** All bundled locale files. Only UI_LANGUAGES are offered in the apps and bot while the others wait for native-speaker review. */
 export const LANGUAGES = ["am", "om", "so", "ti", "en"] as const;
+export const UI_LANGUAGES = ["am", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 // The same files the two apps use. The path is right from both src/ and dist/.

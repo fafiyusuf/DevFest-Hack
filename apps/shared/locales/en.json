@@ -122,7 +122,7 @@
   "assistant.new": "New search",
   "assistant.subtitle": "AI answers, based only on listings in Gebeya. Check details with the shop.",
   "assistant.empty": "Describe what you need",
-  "assistant.emptyText": "Mention your budget and what you will use it for. Amharic, Afaan Oromo, Somali, Tigrinya and English all work.",
+  "assistant.emptyText": "Mention your budget and what you will use it for. Amharic and English are supported.",
   "assistant.searching": "Searching…",
   "assistant.comparing": "Comparing listings…",
   "assistant.preparing": "Preparing your answer…",

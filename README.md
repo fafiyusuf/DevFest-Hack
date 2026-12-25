@@ -2,7 +2,7 @@
 
 Shop smarter. Discover more.
 
-Gebeya Mini App connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers open a shop in the same Mini App, or use the web dashboard, and an AI agent answers their customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot work in Amharic, Afaan Oromo, Somali, Tigrinya and English. Built by Team Divas for DevFest Addis 2026, Challenge 01 (AI-Powered Telegram Mini Apps).
+Gebeya Mini App connects Ethiopian shoppers and shops. Shoppers describe what they need in a Telegram Mini App and get recommendations from real listings. Sellers open a shop in the same Mini App, or use the web dashboard, and an AI agent answers their customers. When it does not know something it asks the owner on Telegram, and can save the answer for the next customer. Both apps and the bot focus on Amharic and English first; draft translations for Afaan Oromo, Somali and Tigrinya remain in the repository (`UI_LANGUAGES` in `apps/shared/i18n.ts` and `apps/api/src/i18n.ts`) until native-speaker review and live evaluation are complete. Built by Team Divas for DevFest Addis 2026, Challenge 01 (AI-Powered Telegram Mini Apps).
 
 All seeded shops and listings are **sample data** and are labelled that way in both apps. The laptop pictures are generated illustrations, not photos of the listed models.
 
@@ -13,7 +13,7 @@ All seeded shops and listings are **sample data** and are labelled that way in b
 | `apps/miniapp` | Telegram Mini App: assistant, listings, comparison, requests, messages, and selling |
 | `apps/seller` | Seller dashboard: overview, products, enquiries, orders, AI agent, analytics, settings |
 | `apps/api` | Express REST API, Prisma schema, search and AI (`src/ai`), seller agent (`src/agent`), Telegram bot (`src/telegram`) |
-| `apps/shared` | Theme, types, formatting and the texts in five languages (`locales`) |
+| `apps/shared` | Theme, types, formatting and locale texts (`locales`; Amharic and English enabled in the UI, with drafts for Afaan Oromo, Somali and Tigrinya) |
 
 React, TypeScript, Vite, TanStack Query and Tailwind CSS on the front, with Ant Design in the seller dashboard. Express, Prisma and Neon PostgreSQL behind it, Google Gemini and Voyage AI for AI, and Cloudinary for product photos.
 
@@ -36,6 +36,7 @@ The seed replaces the three sample shops and everything in them, and leaves othe
 - Shopper app: http://localhost:5173
 - Seller dashboard: http://localhost:5174
 - API: http://localhost:3000
+- API docs (Swagger): http://localhost:3000/api/docs (OpenAPI JSON at `/api/docs.json`)
 
 | Variable | Needed for |
 | --- | --- |

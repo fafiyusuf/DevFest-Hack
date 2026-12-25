@@ -6,7 +6,7 @@ import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
 import { HttpError } from "../http.js";
-import { asLanguage, LANGUAGES, t, type Language } from "../i18n.js";
+import { asLanguage, t, UI_LANGUAGES, type Language } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
 import { decideOrder } from "../orders.js";
 import { telegram, type Button, type SendOptions } from "./client.js";
@@ -66,16 +66,17 @@ export async function handleUpdate(provider: AiProvider | null, raw: unknown) {
 const send = (chatId: number, text: string, options?: SendOptions) => telegram.client!.send(chatId, text, options);
 const shopOf = (userId: number) => prisma.shop.findUnique({ where: { ownerTelegramId: String(userId) } });
 
+const asUiLanguage = (value: string | null | undefined): Language => UI_LANGUAGES.find((language) => language === value) ?? "en";
+
 async function languageOf(user: z.output<typeof person>, shop: Shop | null): Promise<Language> {
   if (shop) return asLanguage(shop.ownerLanguage);
   const saved = await prisma.telegramUser.findUnique({ where: { id: String(user.id) } });
-  // Telegram's own setting is only a first guess.
-  return asLanguage(saved?.language ?? user.language_code?.slice(0, 2));
+  // Telegram's own setting is only a first guess, limited to the active languages.
+  return asUiLanguage(saved?.language ?? user.language_code?.slice(0, 2));
 }
 
 const languageButton = (code: Language) => ({ text: t(code, "language.name"), callback_data: `lang:${code}` });
-// Five names do not fit in one row on a phone.
-const languageButtons: Button[][] = [LANGUAGES.slice(0, 2).map(languageButton), LANGUAGES.slice(2).map(languageButton)];
+const languageButtons: Button[][] = [UI_LANGUAGES.map(languageButton)];
 
 /** Buying and selling, one tap each. Someone who has a shop goes to it, everyone else can open one. */
 const menu = (language: Language, shop: Shop | null): Button[][] => [
@@ -186,7 +187,7 @@ async function onButton(provider: AiProvider | null, query: { id: string; from: 
   const shop = await shopOf(query.from.id);
 
   if (action === "lang") {
-    const chosen = asLanguage(rest[0]);
+    const chosen = asUiLanguage(rest[0]);
     await prisma.telegramUser.upsert({ where: { id: String(chat) }, create: { id: String(chat), language: chosen }, update: { language: chosen } });
     if (shop) await prisma.shop.update({ where: { id: shop.id }, data: { ownerLanguage: chosen } });
     return void (await send(chat, shop ? t(chosen, "bot.ownerHelp", { shop: shop.name }) : t(chosen, "bot.welcome"), { buttons: menu(chosen, shop) }));

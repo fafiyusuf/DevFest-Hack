@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { strangeLetters, unsupportedNumbers } from "../src/ai/grounding.js";
-import { guessLanguage, LANGUAGES } from "../src/i18n.js";
+import { guessLanguage, LANGUAGES, UI_LANGUAGES } from "../src/i18n.js";
 
 const load = (language: string) => JSON.parse(readFileSync(new URL(`../../shared/locales/${language}.json`, import.meta.url), "utf8")) as Record<string, string>;
 
@@ -30,6 +30,10 @@ describe("translations", () => {
 
   it("recognises its own texts", () => {
     for (const language of LANGUAGES) for (const key of ["system.askedOwner", "system.passedToSeller", "bot.replyHint"]) expect(guessLanguage(load(language)[key]), `${language} ${key}`).toBe(language);
+  });
+
+  it("offers Amharic and English in the UI while keeping draft locale checks for all five", () => {
+    expect(UI_LANGUAGES).toEqual(["am", "en"]);
   });
 
   it("guesses the language of a message", () => {

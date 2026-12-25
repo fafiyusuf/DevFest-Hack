@@ -74,10 +74,10 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | 12 | Architecture, one page, AI usage, data and cost, demo script | Done | `docs/` |
 | 12 | One real AI mistake | Done | `AI_MISTAKES.md` |
 | 12 | Backup video | Missing | Team |
-| 13 | Every text in five languages, script fails on a missing key | Done | `apps/shared/locales`, `test/locales.test.ts` |
-| 13 | Somali and Tigrinya in both apps, the bot and the AI | Partial | Added 25 December: all texts, language detection and safety checks (tests), all main screens at 360 px (browser), search and shop questions with the live model. The AI's own Somali and Tigrinya is uneven |
-| 13 | Native speaker review of Amharic, Afaan Oromo, Somali and Tigrinya | **Missing, blocks the demo** | All texts were written by AI |
-| 13 | Agent answers in the customer's language, owner asked in theirs | Partial | Live agent. Some live Afaan Oromo sentences read badly to us, for example the reply after an order. A speaker must judge them |
+| 13 | Amharic and English enabled in both apps and the bot; drafts for all five kept in sync | Done | `UI_LANGUAGES = ["am", "en"]` in `apps/shared/i18n.ts` and `apps/api/src/i18n.ts`; `test/locales.test.ts` checks all five locale files |
+| 13 | Afaan Oromo, Somali and Tigrinya | Deferred | Translations, detection and safety checks remain in the repo, hidden from the language picker and bot buttons until native-speaker review and live checks are done (following judge feedback to nail Amharic and English first) |
+| 13 | Native speaker review of Amharic | **Missing, blocks the demo** | All texts were written by AI. Other local languages are deferred until after Amharic is reviewed |
+| 13 | Agent answers in the customer's language, owner asked in theirs | Partial | Live agent verified in Amharic and English; deferred languages need native review |
 
 ## Acceptance tests (section 11)
 
@@ -94,7 +94,7 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | 9 | Double tap creates one order | Pass (tests: the second request is refused by a database rule) |
 | 10 | Too few comparables | Pass (tests) |
 
-Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs used `gemini-3.5-flash-lite`, because the free quota of `gemini-3.8-flash` is too small.
+Tests 6 and 7 have not been run live in Amharic yet. Live agent runs used `gemini-3.5-flash-lite`, because the free quota of `gemini-3.8-flash` is too small.
 
 ## Work order
 
@@ -103,11 +103,11 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 2. Billing on Gemini and a payment method on Voyage. The free limits (3 Voyage calls a minute) will break a live demo. The extra keys help less than they seem: Voyage counts per account, and in a live test six of our seven keys behaved like one account. Together they allow about 6 calls a minute, and one search needs 2. Both Groq keys share one quota, and Gemini keys only add quota if they come from different projects.
 3. Deploy, then `npm run bot:setup`.
 4. Phone check, steps below.
-5. Native speaker review of `am.json`, `om.json`, `so.json` and `ti.json` in `apps/shared/locales`.
+5. Native speaker review of `am.json` in `apps/shared/locales` (Afaan Oromo, Somali and Tigrinya are hidden from the UI until reviewed).
 
 **P1, before 14:00**
 6. Real listings from willing shops, added by the owner under Sell, then `npm run eval` again.
-7. Live agent run on `gemini-3.8-flash`, with tests 6 and 7 in all three languages.
+7. Live agent run on `gemini-3.8-flash`, with tests 6 and 7 in Amharic and English.
 8. Snap to list with a real photo.
 
 **P2, only if all of that is finished:** safe negotiation, Telegram dark theme.
@@ -125,7 +125,7 @@ Tests 6 and 7 have not been run live in Amharic or Afaan Oromo. Live agent runs 
 Use Android Telegram first, then Hulugram.
 
 1. Send `/start` to the bot. Pick a language. Open the app from the menu button.
-2. Search in Afaan Oromo, then Amharic. Time both. Look for cut-off text.
+2. Search in Amharic, then English. Time both. Look for cut-off text.
 3. Open a product. Telegram's main button should say "Request". Tap it twice quickly: one request appears under Activity.
 4. In the dashboard, open AI Business Agent, then Connect Telegram, and open the link on the owner's phone.
 5. As a customer, ask if a laptop comes with a charger. The owner's phone gets a message. **Reply to that message.** The customer gets the answer.

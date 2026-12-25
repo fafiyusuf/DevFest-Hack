@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | 0:00 | A shop's Telegram channel, long and unsorted | "Shops sell on Telegram, but a buyer has to scroll and ask every shop the same questions." |
 | 0:15 | The owner taps Sell in the Mini App, adds a product, stock left unconfirmed | "A shop joins inside Telegram. No password, no website." |
-| 0:35 | A buyer's phone: describe the need in Amharic or Afaan Oromo | "Ask in your own words. The product the shop just added is already here." |
+| 0:35 | A buyer's phone: describe the need in Amharic | "Ask in your own words. The product the shop just added is already here." |
 | 0:55 | Compare two results, open the price check | "Code works out these listed prices. With too few listings it says so." |
 | 1:10 | Ask "Do you deliver to Adama?" The owner's phone buzzes. Reply and tap Save | "The listing does not say, so the agent does not guess. It asks the owner, once." |
 | 1:30 | Send a request, the owner accepts, the buyer sees it | "The shop gets a clear request instead of another 'price?' message." |

@@ -5,14 +5,15 @@ import om from "./locales/om.json";
 import so from "./locales/so.json";
 import ti from "./locales/ti.json";
 
-/** In the order people see them. */
+/** All bundled locale files. Only UI_LANGUAGES are shown while the others wait for native-speaker review. */
 export const LANGUAGES = ["am", "om", "so", "ti", "en"] as const;
+export const UI_LANGUAGES = ["am", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export type TextKey = keyof typeof en;
 
 const texts: Record<Language, Record<TextKey, string>> = { en, am, om, so, ti };
 const STORAGE = "gebeya-language";
-const isLanguage = (value: unknown): value is Language => LANGUAGES.some((language) => language === value);
+const isUiLanguage = (value: unknown): value is Language => UI_LANGUAGES.some((language) => language === value);
 
 const stored = (() => {
   try {
@@ -22,7 +23,7 @@ const stored = (() => {
   }
 })();
 /** Undefined until the person picks one. Until then the assistant follows the language they write in. */
-let chosen: Language | undefined = isLanguage(stored) ? stored : undefined;
+let chosen: Language | undefined = isUiLanguage(stored) ? stored : undefined;
 let current: Language = chosen ?? "en";
 const listeners = new Set<() => void>();
 
@@ -49,7 +50,7 @@ export function chooseLanguage(language: Language) {
 /** Telegram's or the browser's own setting. Never overrides a choice. */
 export function suggestLanguage(code: string | undefined) {
   const language = code?.slice(0, 2);
-  if (!chosen && isLanguage(language)) show(language);
+  if (!chosen && isUiLanguage(language)) show(language);
 }
 
 /** Works anywhere. Components also call `useLanguage` so they redraw on a change. */

@@ -1,6 +1,6 @@
 import { Alert, App, Button, Form, Input, Select } from "antd";
 import { useState } from "react";
-import { languageName, LANGUAGES, t, type TextKey } from "../../../shared/i18n";
+import { languageName, t, UI_LANGUAGES, type TextKey } from "../../../shared/i18n";
 import { api, errorText, type Shop } from "../api";
 import { useSession } from "../nav";
 import { PageHeader } from "../ui";
@@ -73,7 +73,12 @@ export default function ShopSettings() {
           </Form.Item>
         ))}
         <Form.Item label={t("s.set.language")} name="ownerLanguage">
-          <Select options={LANGUAGES.map((value) => ({ value, label: languageName(value) }))} />
+          <Select
+            options={[...UI_LANGUAGES, ...(UI_LANGUAGES.some((value) => value === shop.ownerLanguage) ? [] : [shop.ownerLanguage])].map((value) => ({
+              value,
+              label: languageName(value),
+            }))}
+          />
         </Form.Item>
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         <Button type="primary" htmlType="submit" loading={saving}>
