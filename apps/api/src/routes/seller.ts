@@ -16,7 +16,7 @@ import { agentTestLimit, importLimit, loginLimit } from "../limits.js";
 import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
 import { startTrial } from "../pro.js";
 import { createProduct, optionalText, productInput, sellerProduct, updateProduct } from "../products.js";
-import { dismissImport, importPage, openImports, publishImport } from "../telegram/channel.js";
+import { disconnectChannel, dismissImport, importPage, openImports, publishImport } from "../telegram/channel.js";
 import { telegram } from "../telegram/client.js";
 import { channelUsername } from "../telegram/publicPage.js";
 
@@ -153,6 +153,11 @@ export function sellerRoutes(provider: AiProvider | null) {
     const { shopId } = request.seller!;
     const channel = await prisma.shopChannel.findUnique({ where: { shopId }, select: { username: true } });
     response.json({ channel: channel?.username ?? null, drafts: await openImports(shopId) });
+  });
+
+  router.delete("/channel", requireOwner, async (request, response) => {
+    await disconnectChannel(request.seller!.shopId);
+    response.status(204).end();
   });
 
   /** One page of posts per request. The dashboard asks for the next one with `before`. */

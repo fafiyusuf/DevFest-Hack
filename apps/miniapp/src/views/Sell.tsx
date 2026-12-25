@@ -1,4 +1,4 @@
-import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Sparkles, Store, Trash2 } from "lucide-react";
+import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Sparkles, Store, Trash2, Unlink } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { etb, longDate, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
@@ -579,6 +579,7 @@ function Questions({ from }: { from: From<Awaited<ReturnType<typeof merchant.thr
 
 function Channel({ me, products, onChange }: { me: Open; products: SellerProduct[]; onChange: () => void }) {
   const [username, setUsername] = useState("");
+  const [leaving, setLeaving] = useState(false);
   const { busy, error, run } = useAction();
   const owner = me.role === "owner";
 
@@ -625,20 +626,42 @@ function Channel({ me, products, onChange }: { me: Open; products: SellerProduct
   }
   return (
     <>
-      <p className="text-sm text-muted">{t("sell.connected", { name: me.channel.username })}</p>
-      {owner && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            if (await run(merchant.disconnectChannel)) onChange();
-          }}
-          className="min-h-10 text-sm font-semibold text-clay"
-        >
-          {t("sell.disconnect")}
-        </button>
+      <section className="panel p-4">
+        <h2 className="font-semibold break-words">{me.channel.title}</h2>
+        <p className="mt-1 text-[15px] leading-relaxed text-muted">{t("sell.connected", { name: me.channel.username })}</p>
+        {owner && (
+          <button type="button" onClick={() => setLeaving(true)} className="btn-secondary mt-3 w-full text-clay">
+            <Unlink size={16} className="shrink-0" /> {t("sell.disconnect")}
+          </button>
+        )}
+      </section>
+      {leaving && (
+        <Sheet title={t("sell.disconnectTitle", { name: me.channel.username })} onClose={() => setLeaving(false)}>
+          <p className="mt-3">{t("sell.disconnectText")}</p>
+          {error && (
+            <div className="mt-3">
+              <ErrorNote message={error} />
+            </div>
+          )}
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (!(await run(merchant.disconnectChannel))) return;
+                setLeaving(false);
+                onChange();
+              }}
+              className="btn flex-1 bg-clay text-surface"
+            >
+              {t("sell.disconnect")}
+            </button>
+            <button type="button" onClick={() => setLeaving(false)} className="btn-secondary flex-1">
+              {t("s.goBack")}
+            </button>
+          </div>
+        </Sheet>
       )}
-      {error && <ErrorNote message={error} />}
       {owner && me.botUsername && (
         <section className="panel mt-3 p-4">
           <h2 className="font-semibold">{t("sell.older")}</h2>

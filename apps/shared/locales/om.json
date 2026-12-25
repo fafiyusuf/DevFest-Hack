@@ -502,6 +502,8 @@
   "pro.needProduct": "Dura meeshaa dabalaa, sana booda yaalii keessan jalqabaa.",
   "sell.connect": "Chaanaalii walitti hidhi",
   "sell.disconnect": "Addaan kuti",
+  "sell.disconnectTitle": "@{name} addaan kutuu?",
+  "sell.disconnectText": "Ergaawwan haaraan dhufuu ni dhaabu, kanneen hanga ammaa hin maxxansinis asii ni haqamu. Oomishaaleen maxxansitan ni turu. Yeroo barbaaddanitti deebitanii walitti hidhuu dandeessu.",
   "sell.connected": "@{name} walitti hidhameera. Ergaawwan haaraan ofumaan as gahu. Ergaa yoo haqxan, oomishicha ofuma keessaniin haqaa.",
   "sell.noPosts": "Ergaan mirkanaa'u hin jiru",
   "sell.noPostsText": "Chaanaalii keessan irratti oomisha maxxansaa, asitti ni mul'ata.",

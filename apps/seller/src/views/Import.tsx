@@ -1,5 +1,5 @@
-import { Alert, App, Button, Input } from "antd";
-import { Check, Pencil, Send } from "lucide-react";
+import { Alert, App, Button, Input, Popconfirm } from "antd";
+import { Check, Pencil, Send, Unlink } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { conditionLabel, etb, shortDate, specEntries, specLabel, specValue } from "../../../shared/format";
 import { t, type TextKey } from "../../../shared/i18n";
@@ -76,6 +76,31 @@ export default function Import() {
   return (
     <>
       <PageHeader title={t("s.imp.title")} text={t("s.imp.text")} />
+      {imports.data?.channel && (
+        <section className="panel mb-4 flex flex-wrap items-center justify-between gap-3 p-5">
+          <p className="min-w-0 flex-1 basis-64">{t("sell.connected", { name: imports.data.channel })}</p>
+          <Popconfirm
+            title={t("sell.disconnectTitle", { name: imports.data.channel })}
+            description={t("sell.disconnectText")}
+            okText={t("sell.disconnect")}
+            cancelText={t("s.goBack")}
+            okButtonProps={{ danger: true }}
+            placement="bottomRight"
+            styles={{ root: { maxWidth: 360 } }}
+            onConfirm={() =>
+              act("disconnect", async () => {
+                await api.disconnectChannel();
+                setTyped(null);
+                setTotal(null);
+              })
+            }
+          >
+            <Button danger icon={<Unlink size={16} />} loading={busy === "disconnect"} disabled={running || busy !== null}>
+              {t("sell.disconnect")}
+            </Button>
+          </Popconfirm>
+        </section>
+      )}
       <form onSubmit={run} className="panel p-5">
         <label htmlFor="channel" className="font-semibold">
           {t("sell.channelField")}

@@ -502,6 +502,8 @@
   "pro.needProduct": "Add a product first, then start your trial.",
   "sell.connect": "Connect channel",
   "sell.disconnect": "Disconnect",
+  "sell.disconnectTitle": "Disconnect @{name}?",
+  "sell.disconnectText": "New posts will stop arriving, and posts you have not published yet are removed from here. Your published products stay. You can connect again at any time.",
   "sell.connected": "@{name} is connected. New posts arrive here by themselves. If you delete a post, remove the product yourself.",
   "sell.noPosts": "No posts to check",
   "sell.noPostsText": "Post a product in your channel and it will show up here.",

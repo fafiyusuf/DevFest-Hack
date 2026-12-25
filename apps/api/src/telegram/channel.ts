@@ -171,6 +171,19 @@ export async function connectChannel(shopId: string, username: string, telegramU
   }
 }
 
+/**
+ * New posts stop arriving. Unpublished drafts are deleted, not dismissed, so connecting and importing again brings them back.
+ * Published products stay, and so do the changes waiting for them.
+ */
+export async function disconnectChannel(shopId: string) {
+  const channel = await prisma.shopChannel.findUnique({ where: { shopId } });
+  if (!channel) return;
+  await prisma.$transaction([
+    prisma.shopChannel.deleteMany({ where: { shopId } }),
+    prisma.importCandidate.deleteMany({ where: { shopId, channelId: channel.channelId, status: "review", productId: null } }),
+  ]);
+}
+
 const squeeze = (text: string) => text.replace(/\s+/g, " ").trim();
 const POSTS_PER_REQUEST = 5;
 

@@ -502,6 +502,8 @@
   "pro.needProduct": "Marka hore alaab ku dar, kadib bilow tijaabadaada.",
   "sell.connect": "Xir kanaalka",
   "sell.disconnect": "Ka fur",
+  "sell.disconnectTitle": "Ma furtaa @{name}?",
+  "sell.disconnectText": "Qoraallada cusub way joogsan doonaan, kuwa aadan weli daabicinna halkan waa laga saarayaa. Alaabta aad daabacday way sii jirayaan. Mar kasta waad ku xiri kartaa mar kale.",
   "sell.connected": "@{name} waa la xiray. Qoraallada cusub iskood ayay halkan u yimaadaan. Haddii aad qoraal tirtirto, alaabta adigu ka saar.",
   "sell.noPosts": "Qoraal la hubiyo ma jiro",
   "sell.noPostsText": "Alaab ku dhig kanaalkaaga, halkan ayayna ka soo muuqan doontaa.",

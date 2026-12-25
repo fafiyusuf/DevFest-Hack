@@ -502,6 +502,8 @@
   "pro.needProduct": "መጀመሪያ ዕቃ ያክሉ፣ ከዚያ ሙከራዎን ይጀምሩ።",
   "sell.connect": "ቻናሉን ያገናኙ",
   "sell.disconnect": "ያላቅቁ",
+  "sell.disconnectTitle": "@{name} ይላቀቅ?",
+  "sell.disconnectText": "አዲስ ፖስቶች መድረሳቸውን ያቆማሉ፤ ገና ያላወጧቸው ፖስቶችም ከዚህ ይወገዳሉ። ያወጧቸው ዕቃዎች ይቆያሉ። በማንኛውም ጊዜ እንደገና ማገናኘት ይችላሉ።",
   "sell.connected": "@{name} ተገናኝቷል። አዲስ ፖስቶች በራሳቸው እዚህ ይደርሳሉ። ፖስት ከሰረዙ ዕቃውን እራስዎ ያስወግዱ።",
   "sell.noPosts": "የሚረጋገጥ ፖስት የለም",
   "sell.noPostsText": "በቻናልዎ ዕቃ ሲለጥፉ እዚህ ይታያል።",
