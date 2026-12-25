@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env dist/index.js",
     "migrate": "prisma migrate deploy",
     "seed": "tsx --env-file=.env prisma/seed.ts",
+    "import:catalogue": "tsx --env-file=.env prisma/importCatalogue.ts",
     "create-seller": "tsx --env-file=.env prisma/createSeller.ts",
     "embed": "tsx --env-file=.env prisma/backfill.ts",
     "eval": "tsx --env-file=.env test/retrieval.ts",

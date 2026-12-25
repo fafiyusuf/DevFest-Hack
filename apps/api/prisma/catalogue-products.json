@@ -1,0 +1,488 @@
+[
+  {
+    "name": "Everyday Cotton T-Shirt",
+    "category": "Clothing",
+    "brand": null,
+    "model": null,
+    "priceEtb": 1200,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Soft crew-neck cotton tee for everyday wear.",
+    "specs": {
+      "material": "Cotton",
+      "fit": "Regular",
+      "sizes": "S–XL"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Relaxed Fit Denim Jacket",
+    "category": "Clothing",
+    "brand": null,
+    "model": null,
+    "priceEtb": 4900,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "A midweight jacket for layering.",
+    "specs": {
+      "material": "Denim",
+      "fit": "Relaxed",
+      "sizes": "S–XL"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1543076447-215ad9ba6923?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Linen Blend Shirt",
+    "category": "Clothing",
+    "brand": null,
+    "model": null,
+    "priceEtb": 2600,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Lightweight button-up shirt with a breathable feel.",
+    "specs": {
+      "material": "Linen blend",
+      "sizes": "M–XXL"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Casual Running Sneakers",
+    "category": "Shoes",
+    "brand": null,
+    "model": null,
+    "priceEtb": 4200,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Lace-up everyday trainers with a cushioned sole.",
+    "specs": {
+      "sizes": "36–44",
+      "sole": "Rubber"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Classic Canvas Sneakers",
+    "category": "Shoes",
+    "brand": null,
+    "model": null,
+    "priceEtb": 2900,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Low-top casual sneakers with a canvas upper.",
+    "specs": {
+      "material": "Canvas",
+      "sizes": "37–43"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Everyday Backpack",
+    "category": "Bags",
+    "brand": null,
+    "model": null,
+    "priceEtb": 3450,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Lightweight backpack with adjustable shoulder straps and a laptop compartment.",
+    "specs": {
+      "capacityLitres": 20,
+      "laptopInches": 15.6
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Crossbody Shoulder Bag",
+    "category": "Bags",
+    "brand": null,
+    "model": null,
+    "priceEtb": 2800,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Compact bag with an adjustable crossbody strap.",
+    "specs": {
+      "closure": "Zip",
+      "strap": "Adjustable"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Classic Analog Wristwatch",
+    "category": "Accessories",
+    "brand": null,
+    "model": null,
+    "priceEtb": 3600,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Minimal everyday analog watch with a simple dial.",
+    "specs": {
+      "movement": "Quartz",
+      "display": "Analog"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Touchscreen Fitness Watch",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 5800,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Wearable for basic activity tracking and notifications.",
+    "specs": {
+      "display": "Touchscreen",
+      "connectivity": "Bluetooth"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Wireless Over-Ear Headphones",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 3250,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Comfortable Bluetooth headphones for music and calls.",
+    "specs": {
+      "connectivity": "Bluetooth",
+      "style": "Over-ear"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Portable Bluetooth Speaker",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 2700,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Compact rechargeable speaker for indoor and outdoor listening.",
+    "specs": {
+      "connectivity": "Bluetooth",
+      "charging": "USB-C"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "USB-C 20W Wall Charger",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 950,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Compact charger for compatible USB-C phones and accessories.",
+    "specs": {
+      "powerW": 20,
+      "connector": "USB-C"
+    },
+    "imageUrl": null,
+    "origin": "manual"
+  },
+  {
+    "name": "10,000 mAh Power Bank",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 2450,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Portable backup battery with USB output.",
+    "specs": {
+      "capacityMah": 10000,
+      "connector": "USB-C"
+    },
+    "imageUrl": null,
+    "origin": "manual"
+  },
+  {
+    "name": "Lenovo ThinkPad T14",
+    "category": "Laptop",
+    "brand": "Lenovo",
+    "model": "ThinkPad T14",
+    "priceEtb": 45000,
+    "minPriceEtb": null,
+    "condition": "used",
+    "available": null,
+    "description": "Compact business laptop suited to university and development work.",
+    "specs": {
+      "ramGb": 16,
+      "storageGb": 512,
+      "cpu": "Intel Core i5",
+      "screenInches": 14
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Dell Latitude 5420",
+    "category": "Laptop",
+    "brand": "Dell",
+    "model": "Latitude 5420",
+    "priceEtb": 39000,
+    "minPriceEtb": null,
+    "condition": "refurbished",
+    "available": null,
+    "description": "Business laptop for office tasks, study and programming.",
+    "specs": {
+      "ramGb": 16,
+      "storageGb": 256,
+      "cpu": "Intel Core i5",
+      "screenInches": 14
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "HP EliteBook 840 G8",
+    "category": "Laptop",
+    "brand": "HP",
+    "model": "EliteBook 840 G8",
+    "priceEtb": 53000,
+    "minPriceEtb": null,
+    "condition": "refurbished",
+    "available": null,
+    "description": "Portable business notebook for multitasking and productivity.",
+    "specs": {
+      "ramGb": 16,
+      "storageGb": 512,
+      "cpu": "Intel Core i7",
+      "screenInches": 14
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "128GB Android Smartphone",
+    "category": "Phones",
+    "brand": null,
+    "model": null,
+    "priceEtb": 17500,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Android smartphone for calls, messaging, browsing and everyday apps.",
+    "specs": {
+      "storageGb": 128,
+      "ramGb": 6,
+      "network": "4G"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Wireless Mechanical Keyboard",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 6200,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Compact keyboard for typing, coding and desk setups.",
+    "specs": {
+      "layout": "US English",
+      "connectivity": "Bluetooth / USB"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Ergonomic Wireless Mouse",
+    "category": "Electronics",
+    "brand": null,
+    "model": null,
+    "priceEtb": 1950,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Compact cordless mouse suitable for study and office work.",
+    "specs": {
+      "connectivity": "2.4 GHz USB",
+      "buttons": 3
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1527814050087-3793815479db?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Hardcover A5 Notebook",
+    "category": "Stationery",
+    "brand": null,
+    "model": null,
+    "priceEtb": 450,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Ruled notebook for studying, planning and journaling.",
+    "specs": {
+      "size": "A5",
+      "pages": 160
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Reusable Stainless Steel Bottle",
+    "category": "Home & Living",
+    "brand": null,
+    "model": null,
+    "priceEtb": 1100,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Reusable bottle for school, work and travel.",
+    "specs": {
+      "capacityMl": 750,
+      "material": "Stainless steel"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Minimal Wooden Study Chair",
+    "category": "Home & Living",
+    "brand": null,
+    "model": null,
+    "priceEtb": 8400,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Simple wooden chair for a study corner or home office.",
+    "specs": {
+      "material": "Wood",
+      "style": "Minimal"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Ceramic Coffee Mug",
+    "category": "Home & Living",
+    "brand": null,
+    "model": null,
+    "priceEtb": 550,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Ceramic mug for coffee, tea and other hot drinks.",
+    "specs": {
+      "capacityMl": 350,
+      "material": "Ceramic"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Roasted Ethiopian Coffee Beans",
+    "category": "Food & Drinks",
+    "brand": null,
+    "model": null,
+    "priceEtb": 950,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Roasted whole coffee beans suitable for filter or traditional preparation.",
+    "specs": {
+      "weightGrams": 500,
+      "form": "Whole bean",
+      "roast": "Medium"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Matte Lipstick Set",
+    "category": "Beauty",
+    "brand": null,
+    "model": null,
+    "priceEtb": 1650,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "A set of everyday matte lip colors.",
+    "specs": {
+      "pieces": 3,
+      "finish": "Matte"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Makeup Brush Set",
+    "category": "Beauty",
+    "brand": null,
+    "model": null,
+    "priceEtb": 1950,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "A selection of brushes for everyday makeup application.",
+    "specs": {
+      "pieces": 8,
+      "material": "Synthetic bristles"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Adjustable Dumbbell Pair",
+    "category": "Sports & Fitness",
+    "brand": null,
+    "model": null,
+    "priceEtb": 6900,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Compact weights for home strength training.",
+    "specs": {
+      "maxWeightKg": 10,
+      "pieces": 2
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  },
+  {
+    "name": "Non-slip Yoga Mat",
+    "category": "Sports & Fitness",
+    "brand": null,
+    "model": null,
+    "priceEtb": 1850,
+    "minPriceEtb": null,
+    "condition": "new",
+    "available": null,
+    "description": "Roll-up exercise mat for stretching and floor workouts.",
+    "specs": {
+      "thicknessMm": 6,
+      "material": "TPE"
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?auto=format&fit=crop&w=800&q=80",
+    "origin": "manual"
+  }
+]

@@ -2,16 +2,16 @@
 
 ## Data sources
 
-- Every shop and listing is **sample data** made for this project, and is labelled so in both apps. Prices are not real market prices.
-- Laptop pictures are generated illustrations.
+- The team reports 16 seller-confirmed listings across two shops. A third shop contains 28 entries from a team-provided JSON catalogue; their availability is unconfirmed. Those 28 entries should not be counted as seller-confirmed inventory or real market prices.
+- The JSON catalogue supplied 26 public Unsplash image URLs. Two missing product images were generated and uploaded to Cloudinary. Older laptop illustrations are separate from these entries.
 - "Listed prices" describe the listings on Gebeya Mini App only. They are not a market value. A comparison needs at least 3 comparable listings from at least 2 shops, confirmed by the seller in the last 45 days. Otherwise it shows "not enough data", and 3 or 4 are marked as limited. Sample and real listings are never compared with each other. Prices far outside the group, such as typing errors, are left out.
-- We do not scrape other sites or channels. A seller can connect their own public channel, and Telegram then sends the bot its new and edited posts. We keep the text without phone numbers, the link to the post and when it was posted. Older posts are not imported, and we cannot see deletions, so the seller removes sold products.
+- We do not scrape unrelated sites or channels. A seller can connect their own public channel; new posts arrive through Telegram and older public posts can be imported as drafts for review. We keep text without phone numbers, the post link and its timestamp. The seller confirms drafts before publication.
 - There is no price history, because we have not observed prices over time.
 - Searches are logged without any shopper id, to show shops what people did not find. A shopper's own search history (the last 20) stays on their device.
 
 ## Limits
 
-- Tested with 16 laptops. Search quality on a large or mixed catalogue is unknown.
+- The mixed catalogue is now searchable, but search quality on a large independently verified catalogue is unknown.
 - The number check covers prices and other numbers, not every possible claim.
 - Amharic texts have not yet been reviewed by a native speaker. Afaan Oromo, Somali and Tigrinya drafts are kept in the repository but hidden from the UI and bot until reviewed and evaluated (in our live tests the AI wrote Somali and Tigrinya less naturally than Amharic).
 
