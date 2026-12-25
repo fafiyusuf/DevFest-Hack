@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { prisma, publicProduct } from "../db.js";
+import { channelName, prisma, publicProduct } from "../db.js";
 import { toVector } from "./indexing.js";
 import { search } from "./voyage.js";
 
@@ -192,6 +192,7 @@ export const describe = (product: CatalogueProduct) => ({
   description: product.description,
   availability: product.available === null ? "not confirmed by the seller" : product.available ? "available" : "unavailable",
   shop: product.shop.name,
+  shopChannel: channelName(product.shop.channel) ?? "this shop has not connected a Telegram channel",
   // Always stated. When it was left out for some listings, the model guessed a channel.
-  cameFrom: channelOf(product.sourceUrl) ?? "added by the shop itself, not from any Telegram channel",
+  cameFrom: channelOf(product.sourceUrl) ?? "added by the shop itself, not from any Telegram channel post",
 });

@@ -37,15 +37,27 @@ export function SampleTag({ className = "" }: { className?: string }) {
   return <span className={`rounded-full bg-gold-tint px-2 py-0.5 text-xs font-semibold text-gold ${className}`}>{t("common.sample")}</span>;
 }
 
-/** Says which Telegram channel a listing came from. Nothing for products added by hand. */
-export function ChannelTag({ sourceUrl, className = "" }: { sourceUrl?: string | null; className?: string }) {
-  const channel = channelOf(sourceUrl);
+/** The post a listing came from, or else the seller's own channel. Nothing when the shop has not connected one. */
+export function ChannelTag({ product, className = "" }: { product: { sourceUrl?: string | null; shop: { channel?: string | null } }; className?: string }) {
+  const post = channelOf(product.sourceUrl);
+  const name = post ? t("product.fromChannel", { channel: post }) : product.shop.channel;
+  return name ? <Channel name={name} className={className} /> : null;
+}
+
+export function Channel({ name, className = "" }: { name: string; className?: string }) {
   return (
-    channel && (
-      <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-[#1c6a96] ${className}`}>
-        <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{t("product.fromChannel", { channel })}</span>
-      </span>
-    )
+    <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-[#1c6a96] ${className}`}>
+      <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+/** The shop's first letter, so shops are easy to tell apart without a logo. */
+export function ShopMark({ name }: { name: string }) {
+  return (
+    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-forest text-lg font-bold text-saffron">
+      {[...name.trim()][0]?.toUpperCase()}
+    </span>
   );
 }
 

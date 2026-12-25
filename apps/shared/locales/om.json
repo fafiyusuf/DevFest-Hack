@@ -513,5 +513,10 @@
   "sell.channelMissing": "Chaanaaliin ummataa maqaa kana qabu hin jiru.",
   "sell.channelBot": "Bootichi ammaaf bulchaa chaanaalii kanaa miti. Dabalaatii irra deebi'aa yaalaa.",
   "sell.channelTaken": "Chaanaaliin kun suuqii biraatti hidhameera.",
-  "sell.ownerOnly": "Abbaa suuqii qofatu kana jijjiiruu danda'a."
+  "sell.ownerOnly": "Abbaa suuqii qofatu kana jijjiiruu danda'a.",
+  "home.shops": "Suuqota {n} bakka tokkotti",
+  "home.shopsText": "Meeshaalee fi chaanaalii isaa arguuf suuqii tuqi.",
+  "shop.count": "Meeshaalee: {n}",
+  "shop.seeAll": "Waan suuqiin kun gurguru hunda ilaali",
+  "shop.none": "Suuqiin kun yeroo ammaa meeshaa hin tarreessine."
 }

@@ -14,6 +14,7 @@ import ProductDetail from "./views/ProductDetail";
 import Sell, { SellShop } from "./views/Sell";
 import SellProduct from "./views/SellProduct";
 import SellThread from "./views/SellThread";
+import ShopPage from "./views/ShopPage";
 import { NewThread, ThreadView } from "./views/ThreadView";
 
 const TABS: { view: View; label: TextKey; icon: LucideIcon }[] = [
@@ -45,6 +46,8 @@ function Screen({ view }: { view: View }) {
       return <Activity tab={view.tab} />;
     case "product":
       return <ProductDetail key={view.id} id={view.id} />;
+    case "shop":
+      return <ShopPage key={view.id} id={view.id} />;
     case "compare":
       return <Compare />;
     case "thread":

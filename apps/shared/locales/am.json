@@ -513,5 +513,10 @@
   "sell.channelMissing": "በዚህ ስም ይፋዊ ቻናል የለም።",
   "sell.channelBot": "ቦቱ ገና የዚህ ቻናል አስተዳዳሪ አይደለም። ያክሉትና እንደገና ይሞክሩ።",
   "sell.channelTaken": "ይህ ቻናል ከሌላ ሱቅ ጋር ተገናኝቷል።",
-  "sell.ownerOnly": "ይህን መቀየር የሚችለው የሱቁ ባለቤት ብቻ ነው።"
+  "sell.ownerOnly": "ይህን መቀየር የሚችለው የሱቁ ባለቤት ብቻ ነው።",
+  "home.shops": "{n} ሱቆች በአንድ ቦታ",
+  "home.shopsText": "ዕቃዎቹንና ቻናሉን ለማየት ሱቁን ይንኩ።",
+  "shop.count": "ዕቃዎች፦ {n}",
+  "shop.seeAll": "ይህ ሱቅ የሚሸጠውን ሁሉ ይመልከቱ",
+  "shop.none": "ይህ ሱቅ አሁን የዘረዘረው ዕቃ የለም።"
 }

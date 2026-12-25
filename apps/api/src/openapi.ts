@@ -145,6 +145,7 @@ export const openApiSpec = {
               name: { type: "string" },
               location: { type: "string", nullable: true },
               pro: { type: "boolean", description: "Labelled as Pro and shown in the Featured row" },
+              channel: { type: "string", nullable: true, description: "The shop's connected public Telegram channel, such as @myshop" },
             },
           },
           market: {
@@ -415,6 +416,8 @@ export const openApiSpec = {
                 location: { type: "string", nullable: true },
                 description: { type: "string", nullable: true },
                 isSample: { type: "boolean" },
+                pro: { type: "boolean" },
+                channel: { type: "string", nullable: true, description: "The shop's connected public Telegram channel, such as @myshop" },
                 productCount: { type: "integer" },
               },
             },

@@ -1,4 +1,4 @@
-import { describe as describeListing } from "../src/ai/catalogue.js";
+import { describe as describeListing, findByIds } from "../src/ai/catalogue.js";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -755,9 +755,20 @@ describe("selling from Telegram", () => {
     expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ origin: "channel", sourceUrl: "https://t.me/sara_shop/1" }]);
     // Buyers get the post's link, which names the channel.
     const listed = (await call("/products?q=omen")).body;
-    expect(listed).toMatchObject([{ sourceUrl: "https://t.me/sara_shop/1" }]);
-    expect(describeListing(listed[0])).toMatchObject({ cameFrom: "Telegram channel @sara_shop" });
-    expect(describeListing({ ...listed[0], sourceUrl: null }).cameFrom).toContain("not from any Telegram channel");
+    expect(listed).toMatchObject([{ sourceUrl: "https://t.me/sara_shop/1", shop: { name: "Sara Computers", channel: "@sara_shop" } }]);
+    // Every item of the shop names its channel, also one added by hand. So does the list of shops.
+    const byHand = (await call("/seller/products", { as: sara, body: { ...product, name: "Handmade listing" } })).body;
+    expect((await call(`/products/${byHand.id}`)).body).toMatchObject({ sourceUrl: null, shop: { channel: "@sara_shop" } });
+    const shops = (await call("/shops")).body;
+    expect(shops.find((shop: { name: string }) => shop.name === "Sara Computers")).toMatchObject({ channel: "@sara_shop", pro: false });
+    expect(shops.find((shop: { name: string }) => shop.name === "Shop B").channel).toBeNull();
+    expect(JSON.stringify(shops)).not.toMatch(/proUntil|channelId|-100500/);
+    await prisma.product.delete({ where: { id: byHand.id } });
+
+    const [row] = await findByIds([listed[0].id]);
+    expect(describeListing(row)).toMatchObject({ cameFrom: "Telegram channel @sara_shop", shopChannel: "@sara_shop" });
+    expect(describeListing({ ...row, shop: { ...row.shop, channel: null } }).shopChannel).toContain("not connected");
+    expect(describeListing({ ...row, sourceUrl: null }).cameFrom).toContain("not from any Telegram channel");
 
     // An edited post proposes a change to the same listing.
     aiAnswers({ ...read, priceEtb: 90000 });

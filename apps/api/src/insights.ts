@@ -1,5 +1,5 @@
 import type { CatalogueProduct } from "./ai/catalogue.js";
-import { prisma } from "./db.js";
+import { channelName, prisma } from "./db.js";
 import { isPro } from "./pro.js";
 
 export const MIN_COMPARABLE = 3;
@@ -26,6 +26,7 @@ type Listing = {
   priceEtb: number;
   condition: string;
   shopId: string;
+  channel: string | null;
   shopName: string;
   sourceUrl: string | null;
   isSample: boolean;
@@ -70,12 +71,12 @@ export async function comparableListings(product: {
         // Fictional listings never count towards a real price, or the other way round.
         isSample: product.isSample,
       },
-      select: { id: true, priceEtb: true, condition: true, specs: true, sourceUrl: true, isSample: true, confirmedAt: true, shop: { select: { id: true, name: true } } },
+      select: { id: true, priceEtb: true, condition: true, specs: true, sourceUrl: true, isSample: true, confirmedAt: true, shop: { select: { id: true, name: true, channel: { select: { username: true } } } } },
       orderBy: { priceEtb: "asc" },
     });
     all = withoutTypos(rows
       .filter((row) => ["ramGb", "storageGb"].every((key) => spec(row.specs, key) === spec(product.specs, key)))
-      .map(({ shop, ...row }) => ({ ...row, shopId: shop.id, shopName: shop.name }))
+      .map(({ shop, ...row }) => ({ ...row, shopId: shop.id, shopName: shop.name, channel: channelName(shop.channel) }))
       // The same shop listing the same thing at the same price twice is one offer.
       .filter((row, index, list) => list.findIndex((other) => other.shopId === row.shopId && other.priceEtb === row.priceEtb && other.condition === row.condition) === index));
   }
@@ -150,12 +151,12 @@ export async function listed<Row extends CatalogueProduct>(products: Row[]) {
     : [];
   const groups = new Map<string, typeof rows>();
   for (const row of rows) groups.set(sameThing(row), [...(groups.get(sameThing(row)) ?? []), row]);
-  return products.map(({ shop: { proUntil, ...shop }, ...product }) => {
+  return products.map(({ shop: { proUntil, channel, ...shop }, ...product }) => {
     const group = product.brand && product.model && product.available !== false ? withoutTypos(groups.get(sameThing(product)) ?? []) : [];
     const shopCount = new Set([...group.map((row) => row.shopId), shop.id]).size;
     return {
       ...product,
-      shop: { ...shop, pro: isPro(proUntil) },
+      shop: { ...shop, pro: isPro(proUntil), channel: channelName(channel) },
       market: shopCount >= MIN_SHOPS ? { shops: shopCount, lowestEtb: Math.min(product.priceEtb, ...group.map((row) => row.priceEtb)) } : null,
     };
   });

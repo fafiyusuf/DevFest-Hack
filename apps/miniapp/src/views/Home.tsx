@@ -6,7 +6,7 @@ import LanguageSelect from "../../../shared/LanguageSelect";
 import { api, isPreview, type Product } from "../api";
 import ProductCard from "../components/ProductCard";
 import PriceRangeBar from "../components/PriceRangeBar";
-import { CardSkeletons, Empty, ErrorNote, SampleTag, Sheet } from "../components/ui";
+import { CardSkeletons, Channel, Empty, ErrorNote, SampleTag, Sheet, ShopMark, ShopName } from "../components/ui";
 import { useShared } from "../nav";
 import { suggestions } from "../suggestions";
 import { displayName } from "../telegram";
@@ -47,7 +47,7 @@ export default function Home() {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const tests = FILTERS.filter((filter) => filters.includes(filter.label));
     return (products.data ?? []).filter((product) => {
-      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name, channelOf(product.sourceUrl)].join(" ").toLowerCase();
+      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name, channelOf(product.sourceUrl), product.shop.channel].join(" ").toLowerCase();
       return (
         words.every((word) => text.includes(word)) &&
         tests.every((filter) => filter.test(product)) &&
@@ -137,6 +137,30 @@ export default function Home() {
               {featured.map((product) => (
                 <li key={product.id} className="flex w-44 shrink-0 *:w-full sm:w-52">
                   <ProductCard product={product} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {shops.data && shops.data.length > 1 && !active && !category && (
+          <section aria-labelledby="shops" className="mb-6">
+            <h2 id="shops" className="text-xl font-bold">
+              {t("home.shops", { n: shops.data.length })}
+            </h2>
+            <p className="text-[13px] text-muted">{t("home.shopsText")}</p>
+            <ul className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6">
+              {/* Shops whose channel can be opened come first. */}
+              {[...shops.data].sort((a, b) => Number(Boolean(b.channel)) - Number(Boolean(a.channel))).map((shop) => (
+                <li key={shop.id} className="flex w-60 shrink-0">
+                  <button type="button" onClick={() => go({ name: "shop", id: shop.id })} className="panel flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]">
+                    <ShopMark name={shop.name} />
+                    <span className="min-w-0 flex-1">
+                      <ShopName shop={shop} className="font-semibold" />
+                      {shop.channel && <Channel name={shop.channel} />}
+                      <span className="block text-[13px] text-muted">{t("shop.count", { n: shop.productCount })}</span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>

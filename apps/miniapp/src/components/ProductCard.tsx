@@ -33,9 +33,9 @@ export default function ProductCard({ product }: { product: Product }) {
           <span className="line-clamp-2 leading-snug font-semibold">{product.name}</span>
           <span className="mt-0.5 truncate text-[13px] text-muted">{[conditionLabel(product.condition), shortSpecs(product.specs)].filter(Boolean).join(" · ")}</span>
           <ShopName shop={product.shop} className="mt-1" />
+          <ChannelTag product={product} className="mt-0.5" />
           <MarketNote product={product} className="mt-0.5" />
           <span className="mt-auto pt-2">
-            <ChannelTag sourceUrl={product.sourceUrl} className="mb-0.5" />
             <Availability available={product.available} />
           </span>
         </span>

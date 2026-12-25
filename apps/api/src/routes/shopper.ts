@@ -4,12 +4,13 @@ import { AiError, type AiProvider } from "../ai/provider.js";
 import { findByIds } from "../ai/catalogue.js";
 import { assist, compare, explain } from "../ai/shopper.js";
 import { receiveShopperMessage, shopperThread } from "../conversations.js";
-import { prisma, publicProduct } from "../db.js";
+import { channelName, prisma, publicProduct } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
 import { LANGUAGES } from "../i18n.js";
 import { offeredPrice } from "../bargain.js";
 import { readShopper, requireShopper } from "../identity.js";
 import { comparableListings, listed, priceRanges } from "../insights.js";
+import { isPro } from "../pro.js";
 import { aiLimit, writeLimit } from "../limits.js";
 import { createOrderRequest, OPEN_STATUSES, OrderError, shopperOrder } from "../orders.js";
 
@@ -94,11 +95,13 @@ export function shopperRoutes(provider: AiProvider | null) {
         location: true,
         description: true,
         isSample: true,
+        proUntil: true,
+        channel: { select: { username: true } },
         _count: { select: { products: { where: { archivedAt: null } } } },
       },
       orderBy: { name: "asc" },
     });
-    response.json(shops.map(({ _count, ...shop }) => ({ ...shop, productCount: _count.products })));
+    response.json(shops.map(({ _count, proUntil, channel, ...shop }) => ({ ...shop, pro: isPro(proUntil), channel: channelName(channel), productCount: _count.products })));
   });
 
   // AI

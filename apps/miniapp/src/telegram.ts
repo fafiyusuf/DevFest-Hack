@@ -112,6 +112,7 @@ export function openPage(url: string) {
 }
 
 /** Opens a post in its public channel. */
+/** Opens a public channel, or one post in it, inside Telegram. */
 export function openPost(url: string) {
   if (active?.isVersionAtLeast("6.1")) active.openTelegramLink(url);
   else window.open(url, "_blank", "noopener");

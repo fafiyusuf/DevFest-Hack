@@ -117,6 +117,7 @@ Tests 6 and 7 have not been run live in Amharic yet. Live agent runs used `gemin
 
 - The product is now called **Gebeya Mini App** in the apps, the bot texts, the assistant and the docs. The bot's username stays @GebeyaaAI_bot.
 - Opening a shop has an optional Telegram channel field. If the channel cannot be connected, the shop still opens and the seller sees the reason with a link to try again. Checked in five languages in a browser at 360 px with simulated server replies; not yet with a real channel in Telegram.
+- Every item names its shop and the shop's connected Telegram channel, or the post it came from: on cards, the product page, comparisons, the price list and in the assistant's answers. Each shop has its own page, and the home page has a row of shops. A shop without a channel shows none. Checked with tests, in five languages at 360 px with simulated replies, and with the live model on local data; not yet with a real channel.
 - Opening a shop asks for an email and password for the seller dashboard. Existing shops set them under Sell, Settings.
 - The Sell tab has a button that opens the dashboard already signed in. Both apps use the same shop data and refresh about every ten seconds.
 

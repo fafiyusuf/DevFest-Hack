@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, MapPin, MessageCircle, Sparkles, Store } from "lucide-react";
+import { ArrowLeft, ChevronRight, ExternalLink, MapPin, MessageCircle, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { channelOf, conditionLabel, etb, isIllustrative, shortDate, specLabel, specEntries, specValue, timeAgo } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
@@ -6,7 +6,7 @@ import { api, isPreview, type Explanation, type Product } from "../api";
 import PriceRangeBar from "../components/PriceRangeBar";
 import ProductCard, { CompareToggle } from "../components/ProductCard";
 import RequestSheet from "../components/RequestSheet";
-import { Availability, ChannelTag, ErrorNote, Loading, MarketNote, More, ProductImage, SampleTag, ShopName, TelegramOnly, TopBar } from "../components/ui";
+import { Availability, Channel, ChannelTag, ErrorNote, Loading, MarketNote, More, ProductImage, SampleTag, ShopMark, ShopName, TelegramOnly, TopBar } from "../components/ui";
 import { useShared } from "../nav";
 import { bindMainButton, hasMainButton, openPost } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
@@ -88,6 +88,7 @@ function Prices({ product }: { product: Product }) {
                   <button type="button" onClick={() => go({ name: "product", id: listing.id })} className="flex min-h-12 flex-1 items-center justify-between gap-3 text-left">
                     <span>
                       {listing.shopName} <span className="text-[13px] text-muted">{conditionLabel(listing.condition)}, {shortDate(listing.confirmedAt)}</span>
+                      {listing.channel && <Channel name={listing.channel} />}
                     </span>
                     <span className="shrink-0 font-semibold whitespace-nowrap">{etb(listing.priceEtb)}</span>
                   </button>
@@ -101,6 +102,35 @@ function Prices({ product }: { product: Product }) {
             </ul>
           </More>
         </div>
+      )}
+    </section>
+  );
+}
+
+/** Whose item this is. Gebeya is many shops, so the seller and their channel come before everything else about the item. */
+function SellerBox({ product }: { product: Product }) {
+  const { go } = useShared();
+  const { shop, sourceUrl } = product;
+  const link = channelOf(sourceUrl) ? sourceUrl! : shop.channel && `https://t.me/${shop.channel.slice(1)}`;
+  return (
+    <section className="panel p-4" aria-label={t("product.soldBy", { shop: shop.name })}>
+      <button type="button" onClick={() => go({ name: "shop", id: shop.id })} className="flex min-h-11 w-full items-center gap-3 text-left">
+        <ShopMark name={shop.name} />
+        <span className="min-w-0 flex-1">
+          <ShopName shop={shop} className="text-[15px] font-semibold" />
+          {shop.location && (
+            <span className="mt-0.5 flex items-start gap-1 text-[13px] text-muted">
+              <MapPin size={13} className="mt-0.5 shrink-0" /> {shop.location}
+            </span>
+          )}
+          <span className="block text-[13px] text-muted">{t("shop.seeAll")}</span>
+        </span>
+        <ChevronRight size={20} className="shrink-0 text-muted" />
+      </button>
+      {link && (
+        <button type="button" onClick={() => openPost(link)} className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-control bg-[#e8f3f9] px-4 transition duration-150 active:scale-[0.98]">
+          <ChannelTag product={product} className="text-sm" /> <ExternalLink size={15} className="shrink-0 text-[#1c6a96]" />
+        </button>
       )}
     </section>
   );
@@ -163,20 +193,16 @@ export default function ProductDetail({ id }: { id: string }) {
             </p>
             {product.yourPriceEtb && <p className="mt-2 w-fit rounded-full bg-emerald-tint px-3 py-1 text-sm font-semibold text-emerald">{t("thread.yourPrice", { price: etb(product.yourPriceEtb) })}</p>}
             <h1 className="mt-2 text-xl leading-snug font-semibold break-words">{product.name}</h1>
-            <ShopName shop={product.shop} className="mt-1.5 text-[15px]" />
             <MarketNote product={product} className="mt-1" />
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
               <Availability available={product.available} />
               <span>{conditionLabel(product.condition)}</span>
               {product.confirmedAt && <span>{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
             </p>
-            {product.sourceUrl && channelOf(product.sourceUrl) && (
-              <button type="button" onClick={() => openPost(product.sourceUrl!)} className="mt-3 flex min-h-11 max-w-full items-center gap-2 rounded-full bg-surface px-4 text-[#1c6a96] shadow-card transition duration-150 active:scale-[0.97]">
-                <ChannelTag sourceUrl={product.sourceUrl} /> <ExternalLink size={14} className="shrink-0" />
-              </button>
-            )}
             {product.available === null && <p className="mt-2 text-sm text-muted">{t("product.askFirst")}</p>}
           </section>
+
+          <SellerBox product={product} />
 
           {!isPreview && <Explain key={`explain-${product.id}`} productId={product.id} />}
 
@@ -198,20 +224,6 @@ export default function ProductDetail({ id }: { id: string }) {
           </section>
 
           <Prices key={`prices-${product.id}`} product={product} />
-
-          <section className="flex items-center gap-3 rounded-card bg-forest-tint p-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest text-surface">
-              <Store size={20} />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-semibold break-words">{t("product.soldBy", { shop: product.shop.name })}</h2>
-              {product.shop.location && (
-                <p className="flex items-start gap-1 text-sm text-muted">
-                  <MapPin size={14} className="mt-0.5 shrink-0" /> {product.shop.location}
-                </p>
-              )}
-            </div>
-          </section>
 
           {!canOrder && !isPreview && <TelegramOnly />}
           </div>

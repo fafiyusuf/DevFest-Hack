@@ -513,5 +513,10 @@
   "sell.channelMissing": "በዚ ስም ህዝባዊ ቻነል የለን።",
   "sell.channelBot": "እቲ ቦት ገና ኣመሓዳሪ እዚ ቻነል ኣይኮነን። ወሲኽኩም ደጊምኩም ፈትኑ።",
   "sell.channelTaken": "እዚ ቻነል ምስ ካልእ ድኳን ተኣሳሲሩ ኣሎ።",
-  "sell.ownerOnly": "ነዚ ክቕይር ዝኽእል ዋና እቲ ድኳን ጥራይ እዩ።"
+  "sell.ownerOnly": "ነዚ ክቕይር ዝኽእል ዋና እቲ ድኳን ጥራይ እዩ።",
+  "home.shops": "{n} ድኳናት ኣብ ሓደ ቦታ",
+  "home.shopsText": "ኣቕሑኡን ቻነሉን ንምርኣይ ነቲ ድኳን ጠውቕዎ።",
+  "shop.count": "ኣቕሑ፦ {n}",
+  "shop.seeAll": "እዚ ድኳን ዝሸጦ ኩሉ ርኣዩ",
+  "shop.none": "እዚ ድኳን ሕጂ ዝዘርዘሮ ኣቕሓ የብሉን።"
 }

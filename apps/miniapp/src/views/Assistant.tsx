@@ -30,8 +30,8 @@ function Pick({ item, best }: { item: Recommendation; best: boolean }) {
             {conditionLabel(product.condition)}
           </span>
           <ShopName shop={product.shop} className="mt-1" />
+          <ChannelTag product={product} className="mt-0.5" />
           <MarketNote product={product} className="mt-0.5" />
-          <ChannelTag sourceUrl={product.sourceUrl} className="mt-1" />
           <span className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted">
             <Availability available={product.available} />
             {product.confirmedAt && <span>{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}

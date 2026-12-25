@@ -513,5 +513,10 @@
   "sell.channelMissing": "Kanaal dadweyne oo magacan leh ma jiro.",
   "sell.channelBot": "Bot-ku weli maamule kama aha kanaalkan. Ku dar, ka dibna mar kale isku day.",
   "sell.channelTaken": "Kanaalkan wuxuu ku xiran yahay dukaan kale.",
-  "sell.ownerOnly": "Milkiilaha dukaanka oo keliya ayaa tan beddeli kara."
+  "sell.ownerOnly": "Milkiilaha dukaanka oo keliya ayaa tan beddeli kara.",
+  "home.shops": "{n} dukaan oo hal meel ah",
+  "home.shopsText": "Taabo dukaan si aad u aragto alaabtiisa iyo kanaalkiisa.",
+  "shop.count": "Alaab: {n}",
+  "shop.seeAll": "Eeg wax kasta oo dukaankani iibiyo",
+  "shop.none": "Dukaankani hadda alaab ma soo bandhigin."
 }

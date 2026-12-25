@@ -513,5 +513,10 @@
   "sell.channelMissing": "No public channel has this name.",
   "sell.channelBot": "The bot is not an administrator of this channel yet. Add it, then try again.",
   "sell.channelTaken": "This channel is connected to another shop.",
-  "sell.ownerOnly": "Only the shop owner can change this."
+  "sell.ownerOnly": "Only the shop owner can change this.",
+  "home.shops": "{n} shops in one place",
+  "home.shopsText": "Tap a shop to see its items and its channel.",
+  "shop.count": "Items: {n}",
+  "shop.seeAll": "See everything this shop sells",
+  "shop.none": "This shop has nothing listed right now."
 }

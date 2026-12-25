@@ -3,13 +3,13 @@ import type { Message, OrderStatus, Product as BaseProduct, ProductInput, Seller
 import { chosenLanguage, t, type Language, type TextKey } from "../../shared/i18n";
 import { initData } from "./telegram";
 
-export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null; pro?: boolean };
+export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null; pro?: boolean; /** "@name" of the Telegram channel the shop connected. */ channel?: string | null };
   /** The same item in the same condition, when at least two shops list it. */
   market?: { shops: number; lowestEtb: number } | null;
   /** What the shop's agent offered this shopper. */
   yourPriceEtb?: number | null;
 };
-export type Shop = { id: string; name: string; location: string | null; description: string | null; isSample: boolean; productCount: number };
+export type Shop = { id: string; name: string; location: string | null; description: string | null; isSample: boolean; pro: boolean; channel: string | null; productCount: number };
 export type PriceRange = {
   productId: string;
   name: string;
@@ -31,7 +31,7 @@ export type Insights = {
   oldest: string | null;
   newest: string | null;
   includesSample: boolean;
-  listings: { id: string; priceEtb: number; condition: string; shopName: string; sourceUrl: string | null; confirmedAt: string }[];
+  listings: { id: string; priceEtb: number; condition: string; shopName: string; channel: string | null; sourceUrl: string | null; confirmedAt: string }[];
 };
 export type Recommendation = { product: Product; reason: string | null; tradeOff: string | null; overBudget: boolean };
 export type AssistantAnswer = {
@@ -148,6 +148,7 @@ export const api = {
   config: () => (isPreview ? Promise.resolve({ demoShopper: false }) : call<{ demoShopper: boolean }>("/config")),
   products: () => (isPreview ? Promise.resolve<Product[]>(demoProducts) : call<Product[]>("/products")),
   shops: () => (isPreview ? Promise.resolve<Shop[]>([]) : call<Shop[]>("/shops")),
+  shopProducts: (shopId: string) => (isPreview ? Promise.resolve<Product[]>(demoProducts.filter((product) => product.shop.id === shopId)) : call<Product[]>(`/products?shopId=${id(shopId)}`)),
   priceRanges: () => (isPreview ? Promise.resolve<PriceRange[]>([]) : call<PriceRange[]>("/price-ranges")),
   product: (productId: string) => {
     const preview = demoProducts.find((product) => product.id === productId);
