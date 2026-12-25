@@ -5,6 +5,7 @@ import { t, type Language, type TextKey } from "../../../shared/i18n";
 import type { SellerOrder } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type Account, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
+import RemoveProduct from "../components/RemoveProduct";
 import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, Sheet, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
 import { askToMessage, openPage, openPost, shareLink } from "../telegram";
@@ -427,31 +428,14 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
               ))}
             </ul>
             {removing && (
-              <Sheet title={t("s.prod.deleteTitle")} text={removing.name} onClose={() => setRemoving(null)}>
-                <p className="mt-3">{t("s.prod.deleteText")}</p>
-                {error && (
-                  <div className="mt-3">
-                    <ErrorNote message={error} />
-                  </div>
-                )}
-                <div className="mt-4 flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (!(await run(() => merchant.deleteProduct(removing.id)))) return;
-                      setRemoving(null);
-                      await from.reload();
-                    }}
-                    className="btn flex-1 bg-clay text-surface"
-                  >
-                    {t("s.prod.delete")}
-                  </button>
-                  <button type="button" onClick={() => setRemoving(null)} className="btn-secondary flex-1">
-                    {t("s.goBack")}
-                  </button>
-                </div>
-              </Sheet>
+              <RemoveProduct
+                product={removing}
+                onClose={() => setRemoving(null)}
+                onRemoved={() => {
+                  setRemoving(null);
+                  void from.reload();
+                }}
+              />
             )}
           </>
         )

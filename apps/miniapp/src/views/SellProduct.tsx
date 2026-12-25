@@ -19,7 +19,7 @@ function startValues(product?: SellerProduct, post?: ImportCandidate) {
 }
 
 export default function SellProduct({ product, post }: { product?: SellerProduct; post?: ImportCandidate }) {
-  const { back } = useShared();
+  const { back, replace } = useShared();
   const me = useLoad(merchant.me, "merchant");
   const { busy, error, run } = useAction();
   const [start] = useState(() => startValues(product, post));
@@ -168,7 +168,8 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  if (await run(() => merchant.deleteProduct(product.id))) back();
+                  // The page before this one may be the deleted product.
+                  if (await run(() => merchant.deleteProduct(product.id))) replace({ name: "sell", tab: "products" });
                 }}
                 className="btn flex-1 bg-clay text-surface"
               >

@@ -1,10 +1,11 @@
-import { ArrowLeft, ChevronRight, ExternalLink, MapPin, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, ExternalLink, MapPin, MessageCircle, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { channelOf, conditionLabel, etb, isIllustrative, shortDate, specLabel, specEntries, specValue, timeAgo } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
-import { api, isPreview, type Explanation, type Product } from "../api";
+import { api, isPreview, merchant, type Explanation, type Product } from "../api";
 import PriceRangeBar from "../components/PriceRangeBar";
 import ProductCard, { CompareToggle } from "../components/ProductCard";
+import RemoveProduct from "../components/RemoveProduct";
 import RequestSheet from "../components/RequestSheet";
 import { Availability, Channel, ChannelTag, ErrorNote, Loading, MarketNote, More, ProductImage, SampleTag, ShopMark, ShopName, TelegramOnly, TopBar } from "../components/ui";
 import { useShared } from "../nav";
@@ -136,6 +137,31 @@ function SellerBox({ product }: { product: Product }) {
   );
 }
 
+/** Edit and delete, for the shop that sells this item. The server checks the owner again. */
+function OwnerTools({ product }: { product: Product }) {
+  const { data } = useLoad(merchant.me, "merchant");
+  return data?.shop?.id === product.shop.id ? <OwnerButtons id={product.id} /> : null;
+}
+
+function OwnerButtons({ id }: { id: string }) {
+  const { go, back } = useShared();
+  const { data } = useLoad(merchant.products, "seller-products");
+  const [removing, setRemoving] = useState(false);
+  const product = data?.find((item) => item.id === id);
+  if (!product) return null;
+  return (
+    <div className="flex gap-2">
+      <button type="button" onClick={() => go({ name: "sellProduct", product })} className="btn-secondary flex-1 px-2">
+        <Pencil size={18} className="shrink-0" /> {t("s.prod.edit")}
+      </button>
+      <button type="button" onClick={() => setRemoving(true)} className="btn-secondary flex-1 px-2 text-clay">
+        <Trash2 size={18} className="shrink-0" /> {t("s.prod.delete")}
+      </button>
+      {removing && <RemoveProduct product={product} onClose={() => setRemoving(false)} onRemoved={back} />}
+    </div>
+  );
+}
+
 export default function ProductDetail({ id }: { id: string }) {
   const { canOrder, go, back } = useShared();
   const { data: product, error, loading, reload } = useLoad(() => api.product(id), `product-${id}`);
@@ -201,6 +227,8 @@ export default function ProductDetail({ id }: { id: string }) {
             </p>
             {product.available === null && <p className="mt-2 text-sm text-muted">{t("product.askFirst")}</p>}
           </section>
+
+          {canOrder && !isPreview && <OwnerTools product={product} />}
 
           <SellerBox product={product} />
 
