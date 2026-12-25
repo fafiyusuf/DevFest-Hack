@@ -61,20 +61,23 @@ let lastImport: Promise<unknown> = Promise.resolve();
  * Puts a new or edited post in the shop's review queue. Nothing is published here.
  * Posts are read one at a time, so a repeated update is read once and an edit never loses to the text it replaced.
  */
-export function importPost(provider: AiProvider | null, post: z.output<typeof channelPost>) {
-  const done = lastImport.then(() => readIntoQueue(provider, post));
+export function importPost(provider: AiProvider | null, post: z.output<typeof channelPost>, forwarded = false) {
+  const done = lastImport.then(() => readIntoQueue(provider, post, forwarded));
   lastImport = done.catch(() => {});
   return done;
 }
 
-async function readIntoQueue(provider: AiProvider | null, post: z.output<typeof channelPost>) {
+/** True when the seller has something new to check. `forwarded` means the owner sent an older post on purpose. */
+async function readIntoQueue(provider: AiProvider | null, post: z.output<typeof channelPost>, forwarded: boolean) {
   const channelId = String(post.chat.id);
   const channel = await prisma.shopChannel.findUnique({ where: { channelId } });
   const text = withoutPhones((post.text ?? post.caption ?? "").trim()).slice(0, 3000);
-  if (!channel || !text) return;
+  if (!channel || !text) return false;
   const key = { channelId_messageId: { channelId, messageId: post.message_id } };
   const before = await prisma.importCandidate.findUnique({ where: key });
-  if (before && (before.text === text || before.status === "dismissed")) return;
+  // A dismissed post stays away, unless the owner sends it again.
+  const again = forwarded && before?.status === "dismissed";
+  if (before && !again && (before.text === text || before.status === "dismissed")) return false;
 
   const fields = await readPost(provider, text);
   const photoFileId = post.photo?.filter((size) => (size.file_size ?? 0) <= 5 * 1024 * 1024).at(-1)?.file_id ?? null;
@@ -85,7 +88,9 @@ async function readIntoQueue(provider: AiProvider | null, post: z.output<typeof 
     // An edit to something already listed is a proposal. The listing changes when the seller agrees.
     update: { ...data, status: before?.productId ? "changed" : "review" },
   });
-  if (!before || before.productId) await notifyOwnerOfImport(id);
+  // Forwarded posts come in bunches and get one answer together.
+  if (!forwarded && (!before || before.productId)) await notifyOwnerOfImport(id);
+  return true;
 }
 
 type Member = { status: string; can_post_messages?: boolean };

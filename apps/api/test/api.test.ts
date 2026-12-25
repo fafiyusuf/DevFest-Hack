@@ -770,6 +770,22 @@ describe("selling from Telegram", () => {
     expect(describeListing({ ...row, shop: { ...row.shop, channel: null } }).shopChannel).toContain("not connected");
     expect(describeListing({ ...row, sourceUrl: null }).cameFrom).toContain("not from any Telegram channel");
 
+    // The owner forwards posts from before the bot joined. A bunch gets one answer, and only the shop's own channel counts.
+    aiAnswers({ ...read, name: "HP Elite x2", priceEtb: 51000 }, { ...read, name: "HP Spectre", priceEtb: 72000 });
+    const forward = (from: number, messageId: number, text: string, channelId = -100500) =>
+      call("/telegram/webhook", { headers, body: { update_id: ++updateId, message: { message_id: updateId, from: { id: from, first_name: "Sara" }, chat: { id: from, type: "private" }, text, forward_origin: { type: "channel", chat: { id: channelId }, message_id: messageId, date: 1_790_000_000 } } } });
+    const answers = () => sent.filter((item) => item.chatId === "700" && JSON.stringify(item.options?.buttons ?? []).includes("?sell=channel") && item.text.includes("2"));
+    const earlier = answers().length;
+    await Promise.all([forward(700, 90, "HP Elite x2, used, 51000 birr. Call 0911 22 33 44"), forward(700, 91, "HP Spectre, used, 72000 birr"), forward(700, 90, "HP Elite x2, used, 51000 birr. Call 0911 22 33 44")]);
+    await vi.waitFor(() => expect(answers().length).toBe(earlier + 1), { timeout: 5000 });
+    await forward(700, 92, "From another channel, 1000 birr", -100999);
+    await forward(701, 93, "Not the owner, 1000 birr");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const older = await prisma.importCandidate.findMany({ where: { messageId: { gte: 90 } }, orderBy: { messageId: "asc" } });
+    expect(older).toMatchObject([{ messageId: 90, status: "review", sourceUrl: "https://t.me/sara_shop/90" }, { messageId: 91, status: "review" }]);
+    expect(JSON.stringify(older)).not.toContain("0911");
+    await prisma.importCandidate.deleteMany({ where: { messageId: { gte: 90 } } });
+
     // An edited post proposes a change to the same listing.
     aiAnswers({ ...read, priceEtb: 90000 });
     await post(1, "HP Omen 16, used, now 90k birr", "edited_channel_post");

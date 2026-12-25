@@ -23,6 +23,8 @@ const messageSchema = z.object({
   caption: z.string().optional(),
   photo: z.array(z.object({ file_id: z.string(), file_size: z.number().optional() })).optional(),
   reply_to_message: z.object({ message_id: z.number() }).optional(),
+  // Written by Telegram, not by the sender. For a channel post it names the channel and the post.
+  forward_origin: z.object({ type: z.string(), chat: z.object({ id: z.number() }).optional(), message_id: z.number().optional(), date: z.number() }).optional(),
 });
 const updateSchema = z.object({
   update_id: z.number(),
@@ -120,6 +122,14 @@ async function onMessage(provider: AiProvider | null, message: Message, user: z.
     if (!env.sellerUrl) return void (await send(chat, t(language, "bot.noAddress")));
     return void (await send(chat, t(language, "bot.login", { link: `${env.sellerUrl}#login/${await createLinkToken(shop.id, "login")}` })));
   }
+  const origin = message.forward_origin;
+  if (origin?.type === "channel" && origin.chat && origin.message_id) {
+    const own = await prisma.shopChannel.findUnique({ where: { shopId: shop.id } });
+    if (own?.channelId === String(origin.chat.id)) {
+      const { text: body, caption, photo } = message;
+      return onOlderPost(provider, { message_id: origin.message_id, date: origin.date, chat: origin.chat, text: body, caption, photo }, chat, shop.id, language);
+    }
+  }
   if (message.photo?.length) return onPhoto(provider, message, shop, language);
 
   const repliedTo = message.reply_to_message?.message_id;
@@ -130,6 +140,26 @@ async function onMessage(provider: AiProvider | null, message: Message, user: z.
     if (draft) return draftListing(provider, { chat, shop, language, fileId: draft.photoFileId, caption: `${draft.caption}\n${text}`.trim(), draftId: draft.id });
   }
   await send(chat, t(language, "bot.ownerHelp", { shop: shop.name }), { buttons: menu(language, shop) });
+}
+
+const batches = new Map<string, { reading: number; added: number }>();
+/** Long enough for the rest of a bunch to arrive. */
+const BATCH_MS = 1500;
+
+/** Telegram never shows a bot what was posted before it joined, so the owner forwards those posts. One answer covers the whole bunch. */
+async function onOlderPost(provider: AiProvider | null, post: z.output<typeof channelPost>, chat: number, shopId: string, language: Language) {
+  const batch = batches.get(shopId) ?? { reading: 0, added: 0 };
+  batches.set(shopId, batch);
+  batch.reading++;
+  try {
+    if (await importPost(provider, post, true)) batch.added++;
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, BATCH_MS));
+    batch.reading--;
+  }
+  if (batch.reading) return;
+  batches.delete(shopId);
+  await send(chat, batch.added ? t(language, "bot.forwarded", { n: batch.added }) : t(language, "bot.forwardedNone"), { buttons: openApp(language, "?sell=channel") });
 }
 
 async function onAnswer(provider: AiProvider | null, id: string, text: string, chat: number, shop: Shop, language: Language) {

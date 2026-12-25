@@ -68,7 +68,7 @@ If you add a Voyage key later, `npm run embed -w api` embeds the listings that a
 
 A shop opened from the Mini App is connected already.
 
-To import from a shop's public channel, the owner adds the bot to the channel as an administrator and enters the channel's name under Sell, Channel. The server checks with Telegram that both the person and the bot are administrators. New and edited posts then wait for review. Older posts are not imported, and Telegram does not report deleted ones.
+To import from a shop's public channel, the owner adds the bot to the channel as an administrator and enters the channel's name under Sell, Channel. The server checks with Telegram that both the person and the bot are administrators. New and edited posts then wait for review. Telegram does not show the bot posts from before it joined, so the owner forwards those to the bot. It does not report deleted posts either.
 
 The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` or the button in the Sell tab to open the dashboard.
 

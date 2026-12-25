@@ -69,7 +69,7 @@ export const notifyOwnerOfImport = (candidateId: string) =>
     const { shop, text } = await prisma.importCandidate.findUniqueOrThrow({ where: { id: candidateId }, include: { shop: true } });
     if (!telegram.client || !shop.ownerTelegramId) return;
     const language = asLanguage(shop.ownerLanguage);
-    await telegram.client.send(shop.ownerTelegramId, `${t(language, "bot.import")}\n\n${text.slice(0, 200)}`, { buttons: openApp(language, "?sell") });
+    await telegram.client.send(shop.ownerTelegramId, `${t(language, "bot.import")}\n\n${text.slice(0, 200)}`, { buttons: openApp(language, "?sell=channel") });
   });
 
 /** Tells the shopper about a reply. Telegram refuses if they never allowed messages, which is fine. */

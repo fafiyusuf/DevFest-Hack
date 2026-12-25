@@ -470,9 +470,6 @@
   "sell.channelStep1": "{bot} maamule ahaan ugu dar kanaalkaaga. Qoraallada oo keliya ayuu akhriyaa, markaa dami oggolaansho kasta oo aad awooddo.",
   "sell.channelStep2": "Magaca kanaalka halkan geli.",
   "sell.channelField": "Magaca kanaalka",
-  "sell.channelOptional": "Kanaalkaaga Telegram (ikhtiyaari)",
-  "sell.channelHint": "Marka hore {bot} ka dhig maamule kanaalka. Kadib qoraalladaada cusub halkan ayay kugu sugayaan si aad u hubiso oo aad u daabacdo.",
-  "sell.channelLater": "Dukaankaagu waa furan yahay, laakiin kanaalka weli lama xirin. {reason}",
   "sell.dashboard": "Fur dashboard-ka iibiyaha",
   "sell.dashboardText": "Falanqayn, alaabo iyo codsiyo, browser-kaaga",
   "sell.account": "Gelitaanka dashboard-ka",
@@ -505,7 +502,7 @@
   "pro.needProduct": "Marka hore alaab ku dar, kadib bilow tijaabadaada.",
   "sell.connect": "Xir kanaalka",
   "sell.disconnect": "Ka fur",
-  "sell.connected": "@{name} waa la xiray. Qoraallada la dhigo xiritaanka ka dib oo keliya ayaa halkan yimaada. Haddii aad qoraal tirtirto, alaabta adigu ka saar.",
+  "sell.connected": "@{name} waa la xiray. Qoraallada cusub iskood ayay halkan u yimaadaan. Haddii aad qoraal tirtirto, alaabta adigu ka saar.",
   "sell.noPosts": "Qoraal la hubiyo ma jiro",
   "sell.noPostsText": "Alaab ku dhig kanaalkaaga, halkan ayayna ka soo muuqan doontaa.",
   "sell.channelName": "Geli magaca dadweynaha ee kanaalka, sida @myshop.",
@@ -520,5 +517,12 @@
   "shop.seeAll": "Eeg wax kasta oo dukaankani iibiyo",
   "shop.none": "Dukaankani hadda alaab ma soo bandhigin.",
   "sell.addBot": "Ku dar bot-ka kanaalkayga",
-  "sell.addBotByHand": "Ama kanaalkaaga ka fur Administrators, kadib Add Admin, oo qor magaca buuxa {bot}. Liiska kama muuqanayo ilaa aad qorto."
+  "sell.addBotByHand": "Ama kanaalkaaga ka fur Administrators, kadib Add Admin, oo qor magaca buuxa {bot}. Liiska kama muuqanayo ilaa aad qorto.",
+  "bot.forwarded": "Qoraallada diyaar u ah hubinta: {n}. Fur app-ka si aad u hubiso oo aad u daabacdo.",
+  "bot.forwardedNone": "Wax cusub oo lagu daro ma jiraan. Qoraalku waa inuu leeyahay faahfaahin alaabta ah, mar keliya ayaana lagu daraa.",
+  "sell.connectNow": "Xir kanaalkayga Telegram",
+  "sell.connectWhy": "Qoraalladaadu waxay noqdaan alaab liis ah, iibsadayaashuna waxay kanaalkaaga ku arkaan alaab kasta hoosteeda.",
+  "sell.older": "Ku dar qoraalladaadii hore",
+  "sell.olderText": "Telegram ma tuso bot-ka qoraalladii la dhigay ka hor intuusan ku biirin. Kanaalkaaga ka dooro qoraalladii hore ee alaabta oo u gudbi (Forward) {bot}. Kadib halkan ayay kugu sugayaan si aad u hubiso.",
+  "sell.openChannel": "Fur kanaalkayga"
 }

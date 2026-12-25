@@ -116,7 +116,7 @@ Tests 6 and 7 have not been run live in Amharic yet. Live agent runs used `gemin
 ## Latest change, 25 Dec
 
 - The product is now called **Gebeya Mini App** in the apps, the bot texts, the assistant and the docs. The bot's username stays @GebeyaaAI_bot.
-- Opening a shop has an optional Telegram channel field. If the channel cannot be connected, the shop still opens and the seller sees the reason with a link to try again. Checked in five languages in a browser at 360 px with simulated server replies; not yet with a real channel in Telegram.
+- Connecting a channel is its own step right after a shop opens, with a button that adds the bot, and is not asked again once connected. Older posts come in when the owner forwards them to the bot: Telegram does not show a bot what was posted before it joined. Only posts from the shop's own connected channel, sent by its owner, are accepted. Checked with tests, and in five languages at 360 px with simulated replies; not yet with a real channel in Telegram.
 - Every item names its shop and the shop's connected Telegram channel, or the post it came from: on cards, the product page, comparisons, the price list and in the assistant's answers. Each shop has its own page, and the home page has a row of shops. A shop without a channel shows none. Checked with tests, in five languages at 360 px with simulated replies, and with the live model on local data; not yet with a real channel.
 - Opening a shop asks for an email and password for the seller dashboard. Existing shops set them under Sell, Settings.
 - The Sell tab has a button that opens the dashboard already signed in. Both apps use the same shop data and refresh about every ten seconds.
@@ -140,5 +140,5 @@ Use Android Telegram first, then Hulugram.
 6. Tap "Save for next time". Ask again from another account: the answer comes without the owner.
 7. As the owner, send a laptop photo with a caption. Check the draft, then confirm.
 8. As a new account, open Sell, open a shop and add a product. Share it, and open the link from another account.
-9. Add the bot to a test public channel, connect it under Sell, Channel (or in the optional field when opening a shop), and post a product. Check the draft, publish it, edit the post, and check that the listing only changes after you agree.
+9. Add the bot to a test public channel, connect it under Sell, Channel, and post a product. Forward an older post to the bot as well. Check the draft, publish it, edit the post, and check that the listing only changes after you agree.
 10. Send `/login` as the owner. The link signs in once, and fails the second time.

@@ -470,9 +470,6 @@
   "sell.channelStep1": "Add {bot} to your channel as an administrator. It only reads posts, so switch off every permission you can.",
   "sell.channelStep2": "Enter the channel's name here.",
   "sell.channelField": "Channel name",
-  "sell.channelOptional": "Your Telegram channel (optional)",
-  "sell.channelHint": "First add {bot} to the channel as an administrator. Your new posts then wait for you here to check and publish.",
-  "sell.channelLater": "Your shop is open, but the channel is not connected yet. {reason}",
   "sell.dashboard": "Open seller dashboard",
   "sell.dashboardText": "Analytics, products and requests, in your browser",
   "sell.account": "Dashboard sign-in",
@@ -505,7 +502,7 @@
   "pro.needProduct": "Add a product first, then start your trial.",
   "sell.connect": "Connect channel",
   "sell.disconnect": "Disconnect",
-  "sell.connected": "@{name} is connected. Only posts made after connecting arrive here. If you delete a post, remove the product yourself.",
+  "sell.connected": "@{name} is connected. New posts arrive here by themselves. If you delete a post, remove the product yourself.",
   "sell.noPosts": "No posts to check",
   "sell.noPostsText": "Post a product in your channel and it will show up here.",
   "sell.channelName": "Enter the public name of the channel, such as @myshop.",
@@ -520,5 +517,12 @@
   "shop.seeAll": "See everything this shop sells",
   "shop.none": "This shop has nothing listed right now.",
   "sell.addBot": "Add the bot to my channel",
-  "sell.addBotByHand": "Or in your channel, open Administrators, Add Admin, and type the full name {bot}. It is not in the list until you type it."
+  "sell.addBotByHand": "Or in your channel, open Administrators, Add Admin, and type the full name {bot}. It is not in the list until you type it.",
+  "bot.forwarded": "Posts ready to check: {n}. Open the app to check and publish them.",
+  "bot.forwardedNone": "Nothing new to add. A post needs text that describes the product, and each post is added once.",
+  "sell.connectNow": "Connect my Telegram channel",
+  "sell.connectWhy": "Your posts become listings, and buyers see your channel under every item.",
+  "sell.older": "Add your older posts",
+  "sell.olderText": "Telegram does not show the bot posts from before it joined. In your channel, select the older product posts and forward them to {bot}. They then wait here for you to check.",
+  "sell.openChannel": "Open my channel"
 }

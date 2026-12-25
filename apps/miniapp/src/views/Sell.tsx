@@ -71,13 +71,13 @@ function Welcome() {
 
 function Seller({ tab }: { tab?: SellTab }) {
   const me = useLoad(merchant.me, "merchant", 10_000);
-  const [opened, setOpened] = useState<{ name: string; problem: string } | null>(null);
+  const [opened, setOpened] = useState("");
   const joining = me.data?.shop === null;
   // Fetched while the form is filled in, so the opening starts at once.
   useEffect(() => {
     if (joining) void loadRibbon().catch(() => {});
   }, [joining]);
-  if (opened) return <ShopOpening shopName={opened.name} channelProblem={opened.problem} onDone={() => setOpened(null)} />;
+  if (opened) return <ShopOpening shopName={opened} onDone={() => setOpened("")} />;
   if (me.loading) return <Loading label={t("activity.loading")} />;
   if (!me.data) {
     return (
@@ -92,8 +92,8 @@ function Seller({ tab }: { tab?: SellTab }) {
       <Welcome />
       <ShopForm
         me={me.data}
-        onSaved={(name, problem) => {
-          setOpened({ name, problem });
+        onSaved={(name) => {
+          setOpened(name);
           void me.reload();
         }}
       />
@@ -235,7 +235,7 @@ function ProCard({ shop, onChange }: { shop: Open["shop"]; onChange: () => void 
   );
 }
 
-function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, channelProblem: string) => void }) {
+function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) => void }) {
   const { busy, error, run } = useAction();
   const { shop } = me;
 
@@ -251,18 +251,14 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, c
       paymentPolicy: text("paymentPolicy"),
       returnPolicy: text("returnPolicy"),
     };
-    const channel = text("channel");
     const account = accountFrom(form);
-    let problem = "";
     const saved = await run(async () => {
       if (shop) return merchant.saveShop({ ...shop, ...values });
       // The bot sends requests and questions to this account.
       await askToMessage();
       await merchant.openShop({ ...values, account, phone: null, ownerLanguage: document.documentElement.lang as Language });
-      // The shop is open by now, so a channel that cannot be connected yet must not look like a failed shop.
-      if (channel) await merchant.connectChannel(channel).catch((cause: unknown) => (problem = cause instanceof Error ? cause.message : t("error.generic")));
     });
-    if (saved) onSaved(values.name, problem);
+    if (saved) onSaved(values.name);
   }
 
   return (
@@ -274,16 +270,6 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, c
         <input name="location" maxLength={160} defaultValue={shop?.location ?? ""} className="field" />
       </Labelled>
       {!shop && <AccountFields />}
-      {!shop && (
-        <div>
-          <Labelled label={t("sell.channelOptional")}>
-            <input name="channel" maxLength={80} placeholder="@myshop" autoCapitalize="none" autoCorrect="off" spellCheck={false} pattern="\s*(https?://)?(t\.me/|@)?[A-Za-z]\w{3,31}/?\s*" title={t("sell.channelName")} aria-describedby="channel-hint" className="field" />
-          </Labelled>
-          <p id="channel-hint" className="mt-1.5 text-[13px] text-muted">
-            {t("sell.channelHint", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}
-          </p>
-        </div>
-      )}
       <More open={Boolean(shop)} label={[t("s.set.hours"), t("s.set.delivery"), t("s.set.payment")].join(" · ")}>
        <div className="space-y-4 pt-1">
         <p className="text-sm text-muted">{t("sell.policies")}</p>
@@ -636,6 +622,15 @@ function Channel({ me, products, onChange }: { me: Open; products: SellerProduct
         </button>
       )}
       {error && <ErrorNote message={error} />}
+      {owner && me.botUsername && (
+        <section className="panel mt-3 p-4">
+          <h2 className="font-semibold">{t("sell.older")}</h2>
+          <p className="mt-1 text-[15px] leading-relaxed text-muted">{t("sell.olderText", { bot: `@${me.botUsername}` })}</p>
+          <button type="button" onClick={() => openPost(`https://t.me/${me.channel!.username}`)} className="btn-secondary mt-3 w-full">
+            {t("sell.openChannel")} <ExternalLink size={16} className="shrink-0" />
+          </button>
+        </section>
+      )}
       <Imports products={products} onChange={onChange} />
     </>
   );

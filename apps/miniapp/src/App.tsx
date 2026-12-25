@@ -30,7 +30,7 @@ type HistoryState = { view: View; depth: number } | null;
 function linkedView(): View {
   const query = new URLSearchParams(window.location.search);
   const id = query.get("product");
-  return id ? { name: "product", id } : query.has("sell") ? { name: "sell" } : { name: "home" };
+  return id ? { name: "product", id } : query.has("sell") ? { name: "sell", tab: query.get("sell") === "channel" ? "channel" : undefined } : { name: "home" };
 }
 // Read once: "back" from a linked screen goes home, not to the link again.
 if (!window.history.state) window.history.replaceState({ view: linkedView(), depth: 0 }, "");

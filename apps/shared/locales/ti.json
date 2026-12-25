@@ -470,9 +470,6 @@
   "sell.channelStep1": "{bot} ከም ኣመሓዳሪ ናብ ቻነልኩም ወስኹ። ጽሑፋት ጥራይ ስለዘንብብ ዝከኣል ፍቓድ ኩሉ ኣጥፍኡ።",
   "sell.channelStep2": "ስም እቲ ቻነል ኣብዚ ኣእትዉ።",
   "sell.channelField": "ስም ቻነል",
-  "sell.channelOptional": "ቻነል Telegram ኩም (ኣማራጺ)",
-  "sell.channelHint": "መጀመርታ ን{bot} ኣብቲ ቻነል ኣመሓዳሪ ግበርዎ። ድሕሪኡ ሓደስቲ ጽሑፋትኩም ክትርእይዎምን ክትሕትምዎምን ኣብዚ ይጽበዩኹም።",
-  "sell.channelLater": "ድኳንኩም ተኸፊቱ፣ እቲ ቻነል ግን ገና ኣይተኣሳሰረን። {reason}",
   "sell.dashboard": "ዳሽቦርድ ሸያጢ ክፈት",
   "sell.dashboardText": "ትንተና፣ ኣቕሑን ሕቶታትን ኣብ ብራውዘርኩም",
   "sell.account": "መእተዊ ዳሽቦርድ",
@@ -505,7 +502,7 @@
   "pro.needProduct": "መጀመርታ ኣቕሓ ወስኹ፣ ድሕሪኡ ፈተነኹም ጀምሩ።",
   "sell.connect": "ቻነል ኣተኣሳስር",
   "sell.disconnect": "ኣላቕቕ",
-  "sell.connected": "@{name} ተኣሳሲሩ ኣሎ። ድሕሪ ምትእስሳር ዝወጹ ጽሑፋት ጥራይ ኣብዚ ይመጹ። ጽሑፍ እንተደምሲስኩም ነቲ ኣቕሓ ባዕልኹም ኣውጽእዎ።",
+  "sell.connected": "@{name} ተኣሳሲሩ ኣሎ። ሓደስቲ ጽሑፋት ባዕሎም ኣብዚ ይመጹ። ጽሑፍ እንተደምሲስኩም ነቲ ኣቕሓ ባዕልኹም ኣውጽእዎ።",
   "sell.noPosts": "ዝረጋገጽ ጽሑፍ የለን",
   "sell.noPostsText": "ኣብ ቻነልኩም ኣቕሓ ምስ ጸሓፍኩም ኣብዚ ይርአ።",
   "sell.channelName": "ህዝባዊ ስም እቲ ቻነል ኣእትዉ፣ ንኣብነት @myshop።",
@@ -520,5 +517,12 @@
   "shop.seeAll": "እዚ ድኳን ዝሸጦ ኩሉ ርኣዩ",
   "shop.none": "እዚ ድኳን ሕጂ ዝዘርዘሮ ኣቕሓ የብሉን።",
   "sell.addBot": "ነቲ ቦት ናብ ቻነለይ ወስኽ",
-  "sell.addBotByHand": "ወይ ኣብ ቻነልኩም Administrators፣ ብድሕሪኡ Add Admin ክፈቱ እሞ ምሉእ ስሙ {bot} ጽሓፉ። ክሳብ እትጽሕፍዎ ኣብቲ ዝርዝር ኣይርአን።"
+  "sell.addBotByHand": "ወይ ኣብ ቻነልኩም Administrators፣ ብድሕሪኡ Add Admin ክፈቱ እሞ ምሉእ ስሙ {bot} ጽሓፉ። ክሳብ እትጽሕፍዎ ኣብቲ ዝርዝር ኣይርአን።",
+  "bot.forwarded": "ንምርግጋጽ ዝተዳለዉ ጽሑፋት፦ {n}። ኣፕ ከፊትኩም ኣረጋጊጽኩም ኣውጽእዎም።",
+  "bot.forwardedNone": "ዝውሰኽ ሓድሽ ነገር የለን። ጽሑፍ ነቲ ኣቕሓ ዝገልጽ ክኸውን ኣለዎ፤ ነፍሲ ወከፍ ጽሑፍ ሓደ ግዜ ጥራይ ይውሰኽ።",
+  "sell.connectNow": "ናይ ቴሌግራም ቻነለይ ኣተኣሳስር",
+  "sell.connectWhy": "ጽሑፋትኩም ናብ ዝርዝር ኣቕሑ ይቕየሩ፤ ገዛእቲ ድማ ኣብ ትሕቲ ነፍሲ ወከፍ ኣቕሓ ቻነልኩም ይርእዩ።",
+  "sell.older": "ናይ ቀደም ጽሑፋትኩም ወስኹ",
+  "sell.olderText": "ቴሌግራም ነቲ ቦት ቅድሚ ምእታዉ ዝወጹ ጽሑፋት ኣየርእዮን። ኣብ ቻነልኩም ናይ ቀደም ጽሑፋት ኣቕሑ መሪጽኩም ናብ {bot} ኣሕልፍዎም (Forward)። ሽዑ ክተረጋግጽዎም ኣብዚ ይጽበዩኹም።",
+  "sell.openChannel": "ቻነለይ ክፈት"
 }
