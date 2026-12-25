@@ -164,6 +164,17 @@ describe("shopping assistant", () => {
     expect(listings.sort()).toEqual([laptop, otherShopLaptop].sort());
   });
 
+  it("finds an item by its name when its shop filed it under a wider category", async () => {
+    const item = { shopId: shopA, brand: null, model: null, condition: "new", available: true, specs: {} };
+    const make = (name: string, category: string) => prisma.product.create({ data: { ...item, name, category, priceEtb: 5900 } });
+    const made = await Promise.all([make("Black abaya", "Clothing"), make("White dress", "Abaya"), make("Red scarf", "Clothing")]);
+    aiAnswers({ ...needs, category: "Abaya", queryEnglish: "black abaya" }, { reply: "Here.", recommendations: [], followUps: [] });
+    await call("/assistant", { body: { message: "black abaya" } });
+    const listings = JSON.parse(generateJson.mock.calls[1][0].input).listings.map((listing: { id: string }) => listing.id);
+    expect(listings.sort()).toEqual([made[0].id, made[1].id].sort());
+    await prisma.product.deleteMany({ where: { id: { in: made.map((product) => product.id) } } });
+  });
+
   it("chats without searching, and answers about shown products from those alone", async () => {
     aiAnswers({ ...needs, intent: "chat", language: "en" }, { reply: "Hello! What do you need?", recommendations: [], followUps: [] });
     expect((await call("/assistant", { body: { message: "hi" } })).body).toMatchObject({ mode: "ai", reply: "Hello! What do you need?", recommendations: [] });

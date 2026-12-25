@@ -44,7 +44,8 @@ async function filterRows(filters: Filters) {
       ...(filters.shopId ? { shopId: filters.shopId } : {}),
       // Unknown stock stays in, and is labelled as unconfirmed. Unavailable listings do not.
       ...(filters.includeUnavailable ? {} : { OR: [{ available: true }, { available: null }] }),
-      ...(filters.category ? { category: insensitive(filters.category) } : {}),
+      // Shops name categories differently: a "Black abaya" filed under Clothing is still an abaya.
+      ...(filters.category ? { AND: { OR: [{ category: insensitive(filters.category) }, { name: { contains: filters.category, mode: "insensitive" as const } }] } } : {}),
       ...(filters.brand ? { brand: insensitive(filters.brand) } : {}),
       ...(filters.condition ? { condition: insensitive(filters.condition) } : {}),
       priceEtb: {
