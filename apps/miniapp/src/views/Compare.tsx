@@ -3,7 +3,7 @@ import { useState } from "react";
 import { availabilityLabel, conditionLabel, etb, specEntries, specLabel, specValue } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import { api, isPreview, type Comparison, type Product } from "../api";
-import { Empty, ErrorNote, ProductImage, SampleTag, TopBar } from "../components/ui";
+import { ChannelTag, Empty, ErrorNote, ProductImage, SampleTag, TopBar } from "../components/ui";
 import { useShared } from "../nav";
 
 type Row = { label: string; values: string[]; best?: number | null; lowest?: boolean };
@@ -73,6 +73,7 @@ export default function Compare() {
               <button type="button" onClick={() => go({ name: "product", id: product.id })} className="block w-full text-left">
                 <ProductImage product={product} className="aspect-square w-full rounded-control" />
                 <span className="mt-2 block text-[15px] leading-snug font-semibold">{product.name}</span>
+                <ChannelTag product={product} className="mt-0.5" />
               </button>
               {product.isSample && <SampleTag className="mt-1 inline-block" />}
               <button

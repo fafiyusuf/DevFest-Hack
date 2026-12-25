@@ -5,6 +5,7 @@ import { prisma } from "../db.js";
 import { t, type Language } from "../i18n.js";
 import { createProduct, productInput } from "../products.js";
 import { telegram } from "./client.js";
+import { readPage, web } from "./publicPage.js";
 
 const draftSchema = z.object({
   isProduct: z.boolean().describe("false if the photo does not show something a shop could sell"),
@@ -78,11 +79,24 @@ export async function publishDraft(draftId: string, shopId: string) {
   return createProduct(shopId, { ...input.data, ...(await storePhoto(row.photoFileId, shopId)), origin: "photo" });
 }
 
-/** Copies a photo the seller sent or approved. A listing without its photo is better than no listing. */
-export async function storePhoto(fileId: string, shopId: string): Promise<{ imageUrl?: string; imagePublicId?: string }> {
-  if (!uploadsConfigured() || !telegram.client) return {};
+/** A photo from a channel's public page. Its address expires, so the post is looked up again when it no longer works. */
+async function webPhoto(url: string, sourceUrl?: string) {
   try {
-    const photo = await telegram.client.download(fileId);
+    return await web.photo(url);
+  } catch (error) {
+    const [, username, id] = sourceUrl?.match(/^https:\/\/t\.me\/(\w+)\/(\d+)$/) ?? [];
+    if (!username) throw error;
+    const fresh = (await readPage(username, Number(id) + 1)).posts.find((post) => post.messageId === Number(id))?.photoUrl;
+    return fresh ? web.photo(fresh) : undefined;
+  }
+}
+
+/** Copies a photo the seller sent or approved. A listing without its photo is better than no listing. */
+export async function storePhoto(fileId: string, shopId: string, sourceUrl?: string): Promise<{ imageUrl?: string; imagePublicId?: string }> {
+  if (!uploadsConfigured()) return {};
+  try {
+    const photo = fileId.startsWith("https://") ? await webPhoto(fileId, sourceUrl) : await telegram.client?.download(fileId);
+    if (!photo) return {};
     if (!isSupportedImage(photo)) return {};
     const uploaded = await uploadProductImage(photo, shopId);
     return { imageUrl: uploaded.url, imagePublicId: uploaded.publicId };

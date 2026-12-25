@@ -14,6 +14,7 @@ import ProductDetail from "./views/ProductDetail";
 import Sell, { SellShop } from "./views/Sell";
 import SellProduct from "./views/SellProduct";
 import SellThread from "./views/SellThread";
+import ShopPage from "./views/ShopPage";
 import { NewThread, ThreadView } from "./views/ThreadView";
 
 const TABS: { view: View; label: TextKey; icon: LucideIcon }[] = [
@@ -29,7 +30,7 @@ type HistoryState = { view: View; depth: number } | null;
 function linkedView(): View {
   const query = new URLSearchParams(window.location.search);
   const id = query.get("product");
-  return id ? { name: "product", id } : query.has("sell") ? { name: "sell" } : { name: "home" };
+  return id ? { name: "product", id } : query.has("sell") ? { name: "sell", tab: query.get("sell") === "channel" ? "channel" : undefined } : { name: "home" };
 }
 // Read once: "back" from a linked screen goes home, not to the link again.
 if (!window.history.state) window.history.replaceState({ view: linkedView(), depth: 0 }, "");
@@ -45,6 +46,8 @@ function Screen({ view }: { view: View }) {
       return <Activity tab={view.tab} />;
     case "product":
       return <ProductDetail key={view.id} id={view.id} />;
+    case "shop":
+      return <ShopPage key={view.id} id={view.id} />;
     case "compare":
       return <Compare />;
     case "thread":

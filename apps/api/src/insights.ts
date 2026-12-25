@@ -1,4 +1,6 @@
-import { prisma } from "./db.js";
+import type { CatalogueProduct } from "./ai/catalogue.js";
+import { channelName, prisma } from "./db.js";
+import { isPro } from "./pro.js";
 
 export const MIN_COMPARABLE = 3;
 /** From here on a range is shown without the "limited data" label. */
@@ -24,6 +26,7 @@ type Listing = {
   priceEtb: number;
   condition: string;
   shopId: string;
+  channel: string | null;
   shopName: string;
   sourceUrl: string | null;
   isSample: boolean;
@@ -68,12 +71,12 @@ export async function comparableListings(product: {
         // Fictional listings never count towards a real price, or the other way round.
         isSample: product.isSample,
       },
-      select: { id: true, priceEtb: true, condition: true, specs: true, sourceUrl: true, isSample: true, confirmedAt: true, shop: { select: { id: true, name: true } } },
+      select: { id: true, priceEtb: true, condition: true, specs: true, sourceUrl: true, isSample: true, confirmedAt: true, shop: { select: { id: true, name: true, channel: { select: { username: true } } } } },
       orderBy: { priceEtb: "asc" },
     });
     all = withoutTypos(rows
       .filter((row) => ["ramGb", "storageGb"].every((key) => spec(row.specs, key) === spec(product.specs, key)))
-      .map(({ shop, ...row }) => ({ ...row, shopId: shop.id, shopName: shop.name }))
+      .map(({ shop, ...row }) => ({ ...row, shopId: shop.id, shopName: shop.name, channel: channelName(shop.channel) }))
       // The same shop listing the same thing at the same price twice is one offer.
       .filter((row, index, list) => list.findIndex((other) => other.shopId === row.shopId && other.priceEtb === row.priceEtb && other.condition === row.condition) === index));
   }
@@ -129,4 +132,32 @@ export async function priceRanges() {
     })
     .sort((a, b) => Number(a.isSample) - Number(b.isSample) || b.count - a.count)
     .slice(0, 5);
+}
+
+const sameThing = (row: Pick<CatalogueProduct, "isSample" | "category" | "brand" | "model" | "condition" | "specs">) =>
+  JSON.stringify([row.isSample, row.category.toLowerCase(), row.brand?.toLowerCase(), row.model?.toLowerCase(), row.condition.toLowerCase(), spec(row.specs, "ramGb"), spec(row.specs, "storageGb")]);
+
+/**
+ * Listings as shoppers see them: with the seller, and the lowest listed price of the same item in
+ * the same condition when at least two shops list it. A Pro shop is labelled, never ranked higher here.
+ */
+export async function listed<Row extends CatalogueProduct>(products: Row[]) {
+  const comparable = products.filter((row) => row.brand && row.model && row.available !== false);
+  const rows = comparable.length
+    ? await prisma.product.findMany({
+        where: { ...current(), brand: { in: [...new Set(comparable.map((row) => row.brand!))], mode: "insensitive" }, model: { not: null } },
+        select: { shopId: true, priceEtb: true, isSample: true, category: true, brand: true, model: true, condition: true, specs: true },
+      })
+    : [];
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) groups.set(sameThing(row), [...(groups.get(sameThing(row)) ?? []), row]);
+  return products.map(({ shop: { proUntil, channel, ...shop }, ...product }) => {
+    const group = product.brand && product.model && product.available !== false ? withoutTypos(groups.get(sameThing(product)) ?? []) : [];
+    const shopCount = new Set([...group.map((row) => row.shopId), shop.id]).size;
+    return {
+      ...product,
+      shop: { ...shop, pro: isPro(proUntil), channel: channelName(channel) },
+      market: shopCount >= MIN_SHOPS ? { shops: shopCount, lowestEtb: Math.min(product.priceEtb, ...group.map((row) => row.priceEtb)) } : null,
+    };
+  });
 }

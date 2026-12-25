@@ -1,6 +1,6 @@
-import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, Send, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, Send, Store, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { availabilityLabel, channelOf, isIllustrative, orderLabel } from "../../../shared/format";
+import { availabilityLabel, channelOf, etb, isIllustrative, orderLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
 import { apiAssetUrl } from "../api";
@@ -37,16 +37,47 @@ export function SampleTag({ className = "" }: { className?: string }) {
   return <span className={`rounded-full bg-gold-tint px-2 py-0.5 text-xs font-semibold text-gold ${className}`}>{t("common.sample")}</span>;
 }
 
-/** Says which Telegram channel a listing came from. Nothing for products added by hand. */
-export function ChannelTag({ sourceUrl, className = "" }: { sourceUrl?: string | null; className?: string }) {
-  const channel = channelOf(sourceUrl);
+/** The post a listing came from, or else the seller's own channel. Nothing when the shop has not connected one. */
+export function ChannelTag({ product, className = "" }: { product: { sourceUrl?: string | null; shop: { channel?: string | null } }; className?: string }) {
+  const post = channelOf(product.sourceUrl);
+  const name = post ? t("product.fromChannel", { channel: post }) : product.shop.channel;
+  return name ? <Channel name={name} className={className} /> : null;
+}
+
+export function Channel({ name, className = "" }: { name: string; className?: string }) {
   return (
-    channel && (
-      <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-[#1c6a96] ${className}`}>
-        <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{t("product.fromChannel", { channel })}</span>
-      </span>
-    )
+    <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-[#1c6a96] ${className}`}>
+      <Send size={13} className="shrink-0" aria-hidden="true" /> <span className="truncate">{name}</span>
+    </span>
   );
+}
+
+/** The shop's first letter, so shops are easy to tell apart without a logo. */
+export function ShopMark({ name }: { name: string }) {
+  return (
+    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-forest text-lg font-bold text-saffron">
+      {[...name.trim()][0]?.toUpperCase()}
+    </span>
+  );
+}
+
+/** Who sells it, always named, since many shops list the same thing. */
+export function ShopName({ shop, className = "" }: { shop: { name: string; pro?: boolean }; className?: string }) {
+  return (
+    <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium ${className}`}>
+      <Store size={14} className="shrink-0 text-muted" aria-hidden="true" />
+      <span className="truncate">{shop.name}</span>
+      {shop.pro && <span className="shrink-0 rounded-full bg-saffron px-1.5 text-[11px] leading-[18px] font-bold text-ink">{t("shop.pro")}</span>}
+    </span>
+  );
+}
+
+/** Against the lowest listed price of the same item. Counted by the server, never estimated. */
+export function MarketNote({ product, className = "" }: { product: { priceEtb: number; market?: { shops: number; lowestEtb: number } | null }; className?: string }) {
+  if (!product.market) return null;
+  const { shops, lowestEtb } = product.market;
+  const best = product.priceEtb <= lowestEtb;
+  return <span className={`block text-[13px] font-medium ${best ? "text-emerald" : "text-gold"} ${className}`}>{best ? t("card.lowest", { n: shops }) : t("card.from", { price: etb(lowestEtb), n: shops })}</span>;
 }
 
 export function Availability({ available }: { available: boolean | null }) {

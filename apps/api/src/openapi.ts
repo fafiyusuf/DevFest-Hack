@@ -113,6 +113,7 @@ export const openApiSpec = {
           brand: { type: "string", maxLength: 60, nullable: true },
           model: { type: "string", maxLength: 80, nullable: true },
           priceEtb: { type: "integer", minimum: 1, maximum: 1000000000 },
+          minPriceEtb: { type: "integer", minimum: 1, maximum: 1000000000, nullable: true, description: "Private. The lowest price the AI agent may agree to. Never returned to shoppers" },
           condition: { $ref: "#/components/schemas/Condition" },
           available: { type: "boolean", nullable: true, description: "null means stock is not confirmed by the seller" },
           description: { type: "string", maxLength: 2000, nullable: true },
@@ -143,8 +144,17 @@ export const openApiSpec = {
               id: { type: "string" },
               name: { type: "string" },
               location: { type: "string", nullable: true },
+              pro: { type: "boolean", description: "Labelled as Pro and shown in the Featured row" },
+              channel: { type: "string", nullable: true, description: "The shop's connected public Telegram channel, such as @myshop" },
             },
           },
+          market: {
+            type: "object",
+            nullable: true,
+            description: "The same item in the same condition, when at least two shops list it",
+            properties: { shops: { type: "integer" }, lowestEtb: { type: "integer" } },
+          },
+          yourPriceEtb: { type: "integer", nullable: true, description: "Only on a single product: the price the shop's agent offered this shopper" },
         },
       },
       SellerProduct: {
@@ -406,6 +416,8 @@ export const openApiSpec = {
                 location: { type: "string", nullable: true },
                 description: { type: "string", nullable: true },
                 isSample: { type: "boolean" },
+                pro: { type: "boolean" },
+                channel: { type: "string", nullable: true, description: "The shop's connected public Telegram channel, such as @myshop" },
                 productCount: { type: "integer" },
               },
             },
@@ -875,6 +887,19 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/seller/pro": {
+      post: {
+        tags: ["Seller Dashboard"],
+        summary: "Start the shop's one free 14-day Gebeya Pro trial (owner only, no payment)",
+        security: sellerAuth,
+        responses: {
+          201: okJson("Updated shop", { $ref: "#/components/schemas/Shop" }),
+          403: err("Owner role required"),
+          409: err("This shop already used its trial"),
+          422: err("Add a product first"),
+        },
+      },
+    },
     "/api/seller/telegram-link": {
       post: {
         tags: ["Seller Dashboard"],
@@ -938,6 +963,28 @@ export const openApiSpec = {
         responses: {
           204: { description: "Archived" },
           404: err("Product not found"),
+        },
+      },
+    },
+    "/api/seller/imports": {
+      get: {
+        tags: ["Seller Products"],
+        summary: "List drafts made from channel posts",
+        security: sellerAuth,
+        responses: { 200: okJson("The connected channel and the open drafts", { type: "object" }), 401: err("Authentication required") },
+      },
+      post: {
+        tags: ["Seller Products"],
+        summary: "Import one page of a public Telegram channel as drafts",
+        description: "Reads t.me/s/<channel>. Posts are keyed by channel and post number, so importing again adds only new or edited ones. Pass `next` from the answer as `before` for older posts.",
+        security: sellerAuth,
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["username"], properties: { username: { type: "string", example: "@myshop" }, before: { type: "integer" } } } } } },
+        responses: {
+          200: okJson("Counts of posts seen, added, already known, not products and not read", { type: "object" }),
+          401: err("Authentication required"),
+          404: err("No public channel with this name"),
+          422: err("The channel belongs to another shop"),
+          503: err("Telegram cannot be reached"),
         },
       },
     },

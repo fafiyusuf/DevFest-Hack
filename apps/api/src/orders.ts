@@ -31,7 +31,7 @@ export const shopperOrder = {
 } as const;
 
 /**
- * Records a request with the listed price at this moment. The database allows one open request
+ * Records a request with the listed or agreed price at this moment. The database allows one open request
  * per shopper and product, so a double tap or a repeated agent call cannot create a second.
  */
 export async function createOrderRequest({
@@ -39,16 +39,19 @@ export async function createOrderRequest({
   shopper,
   quantity,
   message,
+  agreedPriceEtb = null,
 }: {
   product: { id: string; priceEtb: number; available: boolean | null };
   shopper: { id: string; name: string };
   quantity: number;
   message: string | null;
+  /** Lower than the listed price, from bargaining. */
+  agreedPriceEtb?: number | null;
 }) {
   if (product.available === false) throw new OrderError("The seller has marked this product as unavailable");
   try {
     const order = await prisma.orderRequest.create({
-      data: { productId: product.id, telegramUserId: shopper.id, shopperName: shopper.name, quantity, priceEtb: product.priceEtb, message },
+      data: { productId: product.id, telegramUserId: shopper.id, shopperName: shopper.name, quantity, message, priceEtb: agreedPriceEtb ?? product.priceEtb, listedPriceEtb: agreedPriceEtb === null ? null : product.priceEtb },
       select: shopperOrder,
     });
     void notifyOwnerOfOrder(order.id);
@@ -66,6 +69,7 @@ export const sellerOrder = {
   shopperName: true,
   quantity: true,
   priceEtb: true,
+  listedPriceEtb: true,
   message: true,
   status: true,
   sellerNote: true,

@@ -68,6 +68,26 @@ describe("structured requests", () => {
     expect(received.body?.generationConfig.responseMimeType).toBe("application/json");
     expect(JSON.stringify(received.body?.generationConfig)).toContain('"answer"');
   });
+
+  it("asks for minimal thinking only from models that accept it", async () => {
+    const levels: string[] = [];
+    const server = http.createServer((request, response) => {
+      let body = "";
+      request.on("data", (chunk) => (body += chunk));
+      request.on("end", () => {
+        levels.push(JSON.parse(body).generationConfig.thinkingConfig.thinkingLevel);
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "{}" }] } }] }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    for (const model of ["gemini-3.5-flash-lite", "gemini-3.8-flash"]) {
+      await new GeminiRoute("Gemini", "key", model, url).generateJson({ system: "", input: "q", schema: {}, fast: true }, 5_000);
+    }
+    server.close();
+    expect(levels).toEqual(["MINIMAL", "LOW"]);
+  });
 });
 
 describe("provider failover", () => {

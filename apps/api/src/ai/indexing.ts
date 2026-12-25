@@ -37,8 +37,29 @@ export async function indexProduct(id: string): Promise<"ready" | "failed" | "un
     console.error(`Embedding failed for product ${id}:`, (error as Error).message);
     // The old vector describes old text, so it is dropped.
     await prisma.$executeRaw`UPDATE "Product" SET embedding = NULL, "contentHash" = NULL, "embeddingStatus" = 'failed' WHERE id = ${id} AND "searchText" = ${text}`;
+    if (search.models) retryLater();
     return "failed";
   }
+}
+
+/** Longer than a key over its limit rests, so a retry finds one that works. */
+export const retry = { delayMs: 25_000, attempts: 10 };
+let waiting: NodeJS.Timeout | null = null;
+
+/** The free limit is a few requests a minute, so confirming many products at once goes over it. What failed is embedded together, in one request. */
+export function retryLater(delayMs = retry.delayMs, attempt = 1) {
+  if (waiting) return;
+  waiting = setTimeout(() => {
+    waiting = null;
+    backfill().then(
+      ({ products }) => products && console.log(`Embedded ${products} products on a later try.`),
+      (error: unknown) => {
+        console.error("Embedding again failed:", (error as Error).message.slice(0, 80));
+        if (attempt < retry.attempts) retryLater(retry.delayMs, attempt + 1);
+      },
+    );
+  }, delayMs);
+  waiting.unref();
 }
 
 export async function indexKnowledge(id: string) {
@@ -68,7 +89,7 @@ export async function backfill() {
     for (const [index, { product, text }] of batch.entries()) {
       await prisma.$executeRaw`
         UPDATE "Product" SET embedding = ${toVector(vectors[index])}::vector, "embeddingModel" = ${EMBEDDING_MODEL}, "contentHash" = ${hashOf(text)}, "embeddingStatus" = 'ready'
-        WHERE id = ${product.id}`;
+        WHERE id = ${product.id} AND "searchText" = ${text}`;
     }
   }
   for (let start = 0; start < knowledge.length; start += size) {

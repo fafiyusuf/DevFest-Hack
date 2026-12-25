@@ -11,6 +11,7 @@ export type View =
   | { name: "assistant" }
   | { name: "activity"; tab?: ActivityTab }
   | { name: "product"; id: string }
+  | { name: "shop"; id: string }
   | { name: "compare" }
   | { name: "thread"; id: string }
   | { name: "ask"; product: Product }

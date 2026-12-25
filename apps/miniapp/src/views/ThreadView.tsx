@@ -81,6 +81,7 @@ function Conversation({
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold">{product.name}</p>
             <p className="text-sm text-muted">{etb(product.priceEtb)}</p>
+            {thread?.yourPriceEtb && <p className="text-sm font-semibold text-emerald">{t("thread.yourPrice", { price: etb(thread.yourPriceEtb) })}</p>}
           </div>
         </div>
       </div>

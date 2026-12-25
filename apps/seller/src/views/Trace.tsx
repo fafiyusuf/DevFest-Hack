@@ -10,6 +10,7 @@ const TOOLS: Record<string, TextKey> = {
   compare_products: "s.trace.compare_products",
   get_price_insight: "s.trace.get_price_insight",
   ask_owner: "s.trace.ask_owner",
+  check_offer: "s.trace.check_offer",
   create_order_request: "s.trace.create_order_request",
   update_conversation_summary: "s.trace.update_conversation_summary",
 };

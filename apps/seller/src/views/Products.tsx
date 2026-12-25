@@ -1,11 +1,12 @@
 import { Alert, App, Button, Drawer, Form, Input, InputNumber, Popconfirm, Select, Table, Upload, type TableProps } from "antd";
-import { ImageUp, Minus, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ImageUp, Minus, Pencil, Plus, RefreshCw, Search, Send, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
 import { conditionLabel, etb, isIllustrative, shortSpecs } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
+import { specsOf } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
-import { api, errorText, type Product, type ProductInput } from "../api";
-import { SessionContext } from "../nav";
+import { api, errorText, type ImportCandidate, type Product, type ProductInput } from "../api";
+import { href, SessionContext } from "../nav";
 import { Empty, Loaded, PageHeader, SampleTag, StockTag, Thumb } from "../ui";
 
 const stockOptions = () => [
@@ -36,6 +37,13 @@ function toForm(product: Product): FormValues {
   };
 }
 
+/** What the post says replaces what is listed. What it does not say stays as it was, or empty. */
+function fromPost(post: ImportCandidate, product: Product | null): Partial<FormValues> {
+  const { cpu: _cpu, ramGb: _ramGb, storageGb: _storageGb, moreSpecs: _more, isProduct: _isProduct, ...stated } = post.fields;
+  const known = Object.fromEntries(Object.entries(stated).filter(([, value]) => value !== null)) as Partial<Product>;
+  return toForm({ ...product, ...known, available: known.available ?? null, specs: { ...product?.specs, ...specsOf(post.fields) } } as Product);
+}
+
 function toInput(values: FormValues): ProductInput {
   const specs: ProductInput["specs"] = {};
   if (values.cpu?.trim()) specs.cpu = values.cpu.trim();
@@ -48,6 +56,7 @@ function toInput(values: FormValues): ProductInput {
     brand: values.brand || null,
     model: values.model || null,
     priceEtb: values.priceEtb,
+    minPriceEtb: values.minPriceEtb ?? null,
     condition: values.condition,
     available: fromStock(values.stock),
     description: values.description || null,
@@ -55,21 +64,22 @@ function toInput(values: FormValues): ProductInput {
   };
 }
 
-function Editor({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
+/** With a `post`, saving turns that channel post into the listing. */
+export function Editor({ product, post, onClose, onSaved }: { product: Product | null; post?: ImportCandidate; onClose: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
   const uploads = useContext(SessionContext)?.uploadsConfigured ?? false;
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Set once a new product is stored, so retrying a failed photo does not create it twice.
-  const [savedId, setSavedId] = useState(product?.id);
+  const [savedId, setSavedId] = useState(post ? undefined : product?.id);
 
   async function save(values: FormValues) {
     setSaving(true);
     setError("");
     try {
       const input = toInput(values);
-      const saved = savedId ? await api.updateProduct(savedId, input) : await api.createProduct(input);
+      const saved = savedId ? await api.updateProduct(savedId, input) : post ? await api.publishImport(post.id, input) : await api.createProduct(input);
       setSavedId(saved.id);
       onSaved();
       if (file) {
@@ -87,9 +97,10 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
     }
   }
 
-  const initial: Partial<FormValues> = product ? toForm(product) : { category: "Laptop", condition: "used", stock: "unknown" };
+  const initial: Partial<FormValues> = post ? fromPost(post, product) : product ? toForm(product) : { category: "Laptop", condition: "used", stock: "unknown" };
   return (
-    <Drawer open onClose={onClose} title={t(product ? "s.prod.edit" : "s.prod.add")} size={520}>
+    <Drawer open onClose={onClose} title={t(post ? "sell.review" : product ? "s.prod.edit" : "s.prod.add")} size={520}>
+      {post && <p className="mb-4 max-h-44 overflow-y-auto rounded-control bg-forest-tint px-3 py-2.5 whitespace-pre-wrap">{post.text}</p>}
       <Form layout="vertical" initialValues={initial} onFinish={save} scrollToFirstError>
         <Form.Item label={t("field.name")} name="name" rules={[{ required: true, min: 2, message: t("s.prod.enterName") }]}>
           <Input maxLength={120} />
@@ -104,7 +115,7 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
           <Form.Item label={t("s.prod.category")} name="category" rules={[{ required: true, min: 2, message: t("s.prod.enterCategory") }]}>
             <Input maxLength={60} />
           </Form.Item>
-          <Form.Item label={t("field.condition")} name="condition">
+          <Form.Item label={t("field.condition")} name="condition" rules={[{ required: true, message: t("sell.choose") }]}>
             <Select options={["new", "used", "refurbished"].map((value) => ({ value, label: conditionLabel(value) }))} />
           </Form.Item>
           <Form.Item label={t("field.brand")} name="brand">
@@ -114,6 +125,16 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
             <Input maxLength={80} />
           </Form.Item>
         </div>
+
+        <Form.Item
+          label={t("s.prod.minPrice")}
+          name="minPriceEtb"
+          extra={t("s.prod.minPriceHint")}
+          dependencies={["priceEtb"]}
+          rules={[({ getFieldValue }) => ({ validator: (_rule, value?: number | null) => (value && value >= getFieldValue("priceEtb") ? Promise.reject(new Error(t("s.prod.minPriceHigh"))) : Promise.resolve()) })]}
+        >
+          <InputNumber min={1} max={1_000_000_000} precision={0} style={{ width: "100%" }} />
+        </Form.Item>
 
         <h3 className="mt-2 mb-3 border-t border-line pt-4 text-base font-semibold">{t("product.specs")}</h3>
         <Form.Item label={t("field.cpu")} name="cpu">
@@ -156,7 +177,7 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
 
         <h3 className="mb-3 border-t border-line pt-4 text-base font-semibold">{t("s.prod.photo")}</h3>
         <div className="mb-5 flex items-center gap-4">
-          <Thumb product={{ name: product?.name ?? t("s.prod.product"), imageUrl: product?.imageUrl ?? null }} className="h-20 w-28" />
+          <Thumb product={{ name: product?.name ?? t("s.prod.product"), imageUrl: post?.photoUrl ?? product?.imageUrl ?? null }} className="h-20 w-28" />
           <div>
             <Upload
               accept="image/jpeg,image/png,image/webp"
@@ -277,9 +298,14 @@ export default function Products({ readOnly = false }: { readOnly?: boolean }) {
     <>
       <PageHeader title={t("s.nav.products")} text={t("s.prod.text")}>
         {!readOnly && (
-          <Button type="primary" icon={<Plus size={17} />} onClick={() => setEditing("new")}>
-            {t("s.prod.add")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button icon={<Send size={16} />} href={href("import")}>
+              {t("s.imp.title")}
+            </Button>
+            <Button type="primary" icon={<Plus size={17} />} onClick={() => setEditing("new")}>
+              {t("s.prod.add")}
+            </Button>
+          </div>
         )}
       </PageHeader>
       <Loaded from={products}>

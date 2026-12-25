@@ -1,13 +1,14 @@
-import { ChartColumn, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Store } from "lucide-react";
+import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Sparkles, Store, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { etb, timeAgo } from "../../../shared/format";
+import { etb, longDate, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
 import type { SellerOrder } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type Account, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
-import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, TelegramOnly, TopBar } from "../components/ui";
+import RemoveProduct from "../components/RemoveProduct";
+import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, Sheet, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
-import { askToMessage, openPage, shareLink } from "../telegram";
+import { askToMessage, openPage, openPost, shareLink } from "../telegram";
 import ShopOpening, { loadRibbon } from "./ShopOpening";
 
 type Open = Extract<Merchant, { role: string }>;
@@ -71,13 +72,13 @@ function Welcome() {
 
 function Seller({ tab }: { tab?: SellTab }) {
   const me = useLoad(merchant.me, "merchant", 10_000);
-  const [opened, setOpened] = useState<{ name: string; problem: string } | null>(null);
+  const [opened, setOpened] = useState("");
   const joining = me.data?.shop === null;
   // Fetched while the form is filled in, so the opening starts at once.
   useEffect(() => {
     if (joining) void loadRibbon().catch(() => {});
   }, [joining]);
-  if (opened) return <ShopOpening shopName={opened.name} channelProblem={opened.problem} onDone={() => setOpened(null)} />;
+  if (opened) return <ShopOpening shopName={opened} onDone={() => setOpened("")} />;
   if (me.loading) return <Loading label={t("activity.loading")} />;
   if (!me.data) {
     return (
@@ -92,8 +93,8 @@ function Seller({ tab }: { tab?: SellTab }) {
       <Welcome />
       <ShopForm
         me={me.data}
-        onSaved={(name, problem) => {
-          setOpened({ name, problem });
+        onSaved={(name) => {
+          setOpened(name);
           void me.reload();
         }}
       />
@@ -163,7 +164,7 @@ function DashboardLink() {
         type="button"
         disabled={busy}
         onClick={() => void run(async () => openPage((await merchant.dashboardLink()).url))}
-        className="panel mt-3 mb-4 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]"
+        className="panel mt-3 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]"
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-control bg-forest-tint text-forest">
           <ChartColumn size={20} />
@@ -175,7 +176,7 @@ function DashboardLink() {
         <ExternalLink size={18} className="shrink-0 text-muted" />
       </button>
       {error && (
-        <div className="mb-4">
+        <div className="mt-3">
           <ErrorNote message={error} />
         </div>
       )}
@@ -183,7 +184,59 @@ function DashboardLink() {
   );
 }
 
-function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, channelProblem: string) => void }) {
+/** The free trial. There is no payment anywhere in the app. */
+function ProCard({ shop, onChange }: { shop: Open["shop"]; onChange: () => void }) {
+  const { busy, error, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const active = shop.proUntil !== null && new Date(shop.proUntil) > new Date();
+  const status = shop.proUntil ? t(active ? "pro.active" : "pro.ended", { date: longDate(shop.proUntil) }) : t("pro.text");
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="panel mt-3 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-saffron text-ink">
+          <Sparkles size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block leading-snug font-semibold">{t("pro.title")}</span>
+          <span className="block text-[13px] text-muted">{status}</span>
+        </span>
+      </button>
+      {open && (
+        <Sheet title={t("pro.title")} text={status} onClose={() => setOpen(false)}>
+          <ul className="mt-4 space-y-3">
+            {(["pro.benefit1", "pro.benefit2", "pro.fair"] as const).map((key) => (
+              <li key={key} className="flex gap-2.5">
+                <Check size={18} className="mt-0.5 shrink-0 text-emerald" /> {t(key)}
+              </li>
+            ))}
+          </ul>
+          {error && (
+            <div className="mt-4">
+              <ErrorNote message={error} />
+            </div>
+          )}
+          {!shop.proUntil && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (await run(merchant.startPro)) onChange();
+                }}
+                className="btn-primary mt-5 w-full"
+              >
+                {t("pro.start")}
+              </button>
+              <p className="mt-2 text-center text-[13px] text-muted">{t("pro.free")}</p>
+            </>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string) => void }) {
   const { busy, error, run } = useAction();
   const { shop } = me;
 
@@ -199,18 +252,14 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, c
       paymentPolicy: text("paymentPolicy"),
       returnPolicy: text("returnPolicy"),
     };
-    const channel = text("channel");
     const account = accountFrom(form);
-    let problem = "";
     const saved = await run(async () => {
       if (shop) return merchant.saveShop({ ...shop, ...values });
       // The bot sends requests and questions to this account.
       await askToMessage();
       await merchant.openShop({ ...values, account, phone: null, ownerLanguage: document.documentElement.lang as Language });
-      // The shop is open by now, so a channel that cannot be connected yet must not look like a failed shop.
-      if (channel) await merchant.connectChannel(channel).catch((cause: unknown) => (problem = cause instanceof Error ? cause.message : t("error.generic")));
     });
-    if (saved) onSaved(values.name, problem);
+    if (saved) onSaved(values.name);
   }
 
   return (
@@ -222,16 +271,6 @@ function ShopForm({ me, onSaved }: { me: Merchant; onSaved: (shopName: string, c
         <input name="location" maxLength={160} defaultValue={shop?.location ?? ""} className="field" />
       </Labelled>
       {!shop && <AccountFields />}
-      {!shop && (
-        <div>
-          <Labelled label={t("sell.channelOptional")}>
-            <input name="channel" maxLength={80} placeholder="@myshop" autoCapitalize="none" autoCorrect="off" spellCheck={false} pattern="\s*(https?://)?(t\.me/|@)?[A-Za-z]\w{3,31}/?\s*" title={t("sell.channelName")} aria-describedby="channel-hint" className="field" />
-          </Labelled>
-          <p id="channel-hint" className="mt-1.5 text-[13px] text-muted">
-            {t("sell.channelHint", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}
-          </p>
-        </div>
-      )}
       <More open={Boolean(shop)} label={[t("s.set.hours"), t("s.set.delivery"), t("s.set.payment")].join(" · ")}>
        <div className="space-y-4 pt-1">
         <p className="text-sm text-muted">{t("sell.policies")}</p>
@@ -304,6 +343,7 @@ function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => vo
         )}
       </div>
       {me.role === "owner" && <DashboardLink />}
+      {me.role === "owner" && <ProCard shop={me.shop} onChange={onChange} />}
       <Segments items={TABS.map(({ tab: id, label }) => ({ id, label: t(label), count: waiting[id] }))} active={tab} onChange={(name) => replace({ name: "sell", tab: name })} />
       <div className="pt-4">
         {tab === "products" && <Products from={products} me={me} />}
@@ -324,6 +364,7 @@ function Loaded<T>({ from, children }: { from: From<T>; children: (data: T) => R
 function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
   const { go } = useShared();
   const { busy, error, run } = useAction();
+  const [removing, setRemoving] = useState<SellerProduct | null>(null);
   const add = (
     <button type="button" onClick={() => go({ name: "sellProduct" })} className="btn-primary w-full">
       <Plus size={18} /> {t("s.prod.add")}
@@ -347,17 +388,23 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
             <ul className="mt-4 space-y-3">
               {rows.map((product) => (
                 <li key={product.id} className="panel p-3">
-                  <button type="button" onClick={() => go({ name: "sellProduct", product })} className="flex w-full gap-3 text-left">
-                    <ProductImage product={product} className="size-16 shrink-0 rounded-control" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block leading-snug font-semibold">{product.name}</span>
-                      <span className="block font-semibold text-forest">{etb(product.priceEtb)}</span>
-                      <span className="flex flex-wrap gap-x-3">
-                        {product.available === null ? <span className="text-[13px] font-medium text-gold">{t("s.stock.unknown")}</span> : <Availability available={product.available} />}
-                        {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
+                  <div className="flex items-start">
+                    <button type="button" onClick={() => go({ name: "sellProduct", product })} className="flex min-w-0 flex-1 gap-3 text-left">
+                      <ProductImage product={product} className="size-16 shrink-0 rounded-control" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block leading-snug font-semibold">{product.name}</span>
+                        <span className="block font-semibold text-forest">{etb(product.priceEtb)}</span>
+                        {product.minPriceEtb && <span className="block text-[13px] text-muted">{t("s.prod.bargainsTo", { price: etb(product.minPriceEtb) })}</span>}
+                        <span className="flex flex-wrap gap-x-3">
+                          {product.available === null ? <span className="text-[13px] font-medium text-gold">{t("s.stock.unknown")}</span> : <Availability available={product.available} />}
+                          {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                    <button type="button" onClick={() => setRemoving(product)} aria-label={t("s.prod.deleteName", { name: product.name })} className="-mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-full text-clay">
+                      <Trash2 size={20} />
+                    </button>
+                  </div>
                   <div className="mt-3 flex gap-2 *:min-w-0 *:flex-1 *:px-2">
                     <button
                       type="button"
@@ -380,6 +427,16 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
                 </li>
               ))}
             </ul>
+            {removing && (
+              <RemoveProduct
+                product={removing}
+                onClose={() => setRemoving(null)}
+                onRemoved={() => {
+                  setRemoving(null);
+                  void from.reload();
+                }}
+              />
+            )}
           </>
         )
       }
@@ -420,6 +477,7 @@ function OrderRow({ order, onChange }: { order: SellerOrder; onChange: () => Pro
         {order.shopperName ?? t("s.shopper")}, {timeAgo(order.createdAt).toLowerCase()}
       </p>
       <p>{order.priceEtb === null ? t("activity.noPrice") : etb(order.priceEtb * order.quantity)}</p>
+      {order.listedPriceEtb !== null && <p className="text-sm font-medium text-emerald">{t("s.ord.negotiated", { price: etb(order.listedPriceEtb) })}</p>}
       {order.message && <p className="mt-2 rounded-control bg-forest-tint px-3 py-2 text-[15px]">“{order.message}”</p>}
       {order.sellerNote && (
         <p className="mt-2 text-sm text-muted">
@@ -537,7 +595,18 @@ function Channel({ me, products, onChange }: { me: Open; products: SellerProduct
         {owner ? (
           <>
             <ol className="list-decimal space-y-2 pl-5">
-              <li>{t("sell.channelStep1", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}</li>
+              <li>
+                {t("sell.channelStep1", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}
+                {me.botUsername && (
+                  <>
+                    {/* Telegram's list of possible administrators shows only subscribers, so sellers could not find the bot. */}
+                    <button type="button" onClick={() => openPost(`https://t.me/${me.botUsername}?startchannel&admin=manage_chat`)} className="btn-secondary mt-2 w-full">
+                      <Plus size={18} className="shrink-0" /> {t("sell.addBot")}
+                    </button>
+                    <span className="mt-2 block text-[13px] text-muted">{t("sell.addBotByHand", { bot: `@${me.botUsername}` })}</span>
+                  </>
+                )}
+              </li>
               <li>{t("sell.channelStep2")}</li>
             </ol>
             <Labelled label={t("sell.channelField")}>
@@ -570,6 +639,15 @@ function Channel({ me, products, onChange }: { me: Open; products: SellerProduct
         </button>
       )}
       {error && <ErrorNote message={error} />}
+      {owner && me.botUsername && (
+        <section className="panel mt-3 p-4">
+          <h2 className="font-semibold">{t("sell.older")}</h2>
+          <p className="mt-1 text-[15px] leading-relaxed text-muted">{t("sell.olderText", { bot: `@${me.botUsername}` })}</p>
+          <button type="button" onClick={() => openPost(`https://t.me/${me.channel!.username}`)} className="btn-secondary mt-3 w-full">
+            {t("sell.openChannel")} <ExternalLink size={16} className="shrink-0" />
+          </button>
+        </section>
+      )}
       <Imports products={products} onChange={onChange} />
     </>
   );

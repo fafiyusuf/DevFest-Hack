@@ -1,8 +1,9 @@
 import { demoProducts } from "../../demo-products";
 import { t, type TextKey } from "../../shared/i18n";
-import type { Escalation, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread } from "../../shared/types";
+import type { Escalation, ImportCandidate, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread } from "../../shared/types";
 
-export type { Escalation, ProductInput };
+export type { Escalation, ImportCandidate, ProductInput };
+export type ImportResult = { username: string; title: string; demo: boolean; seen: number; added: number; already: number; notProducts: number; failed: number; next: number | null };
 export type Shop = SellerShop;
 export type Order = SellerOrder;
 export type Product = BaseProduct & { requests: number; enquiries: number; embeddingStatus?: "pending" | "ready" | "failed" };
@@ -41,6 +42,8 @@ export class ApiError extends Error {
 // The server explains errors in English for developers. Sellers see these, in their language.
 const ERRORS: Record<number, TextKey> = { 400: "s.error.invalid", 404: "error.notFound", 409: "s.error.changed", 429: "error.busy", 503: "s.error.service" };
 
+const IMPORT_ERRORS: Record<number, TextKey> = { 400: "sell.channelName", 404: "s.imp.missing", 422: "s.imp.taken" };
+
 async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const form = body instanceof FormData;
   let response: Response;
@@ -56,7 +59,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
   if (response.status === 401 && path !== "/login") window.dispatchEvent(new Event("signed-out"));
-  if (!response.ok || data === null) throw new ApiError(response.status, t(path === "/login" && response.status === 401 ? "s.login.wrong" : path === "/login-link" ? "s.login.link" : (ERRORS[response.status] ?? "error.generic")));
+  if (!response.ok || data === null) throw new ApiError(response.status, t(path === "/login" && response.status === 401 ? "s.login.wrong" : path === "/login-link" ? "s.login.link" : path === "/pro" && response.status === 422 ? "pro.needProduct" : path === "/imports" && IMPORT_ERRORS[response.status] ? IMPORT_ERRORS[response.status] : (ERRORS[response.status] ?? "error.generic")));
   return data;
 }
 
@@ -66,7 +69,8 @@ export const api = {
   telegramLink: () => call<{ url: string }>("/telegram-link", "POST"),
   logout: () => call("/logout", "POST"),
   me: () => call<Me>("/me"),
-  saveShop: (shop: Omit<Shop, "id" | "isSample">) => call<Shop>("/shop", "PUT", shop),
+  saveShop: (shop: Omit<Shop, "id" | "isSample" | "proUntil">) => call<Shop>("/shop", "PUT", shop),
+  startPro: () => call<Shop>("/pro", "POST"),
   products: () =>
     isPreview ? Promise.resolve<Product[]>(demoProducts.map((product) => ({ ...product, requests: 0, enquiries: 0 }))) : call<Product[]>("/products"),
   createProduct: (input: ProductInput) => call<BaseProduct>("/products", "POST", input),
@@ -77,6 +81,11 @@ export const api = {
     form.append("image", file);
     return call<BaseProduct>(`/products/${id}/image`, "POST", form);
   },
+  imports: () => call<{ channel: string | null; drafts: ImportCandidate[] }>("/imports"),
+  /** One page of posts. `before` continues with older ones. */
+  importChannel: (username: string, before?: number) => call<ImportResult>("/imports", "POST", { username, before }),
+  publishImport: (id: string, input: ProductInput) => call<BaseProduct>(`/imports/${id}/publish`, "POST", { ...input, usePhoto: true }),
+  dismissImport: (id: string) => call<void>(`/imports/${id}/dismiss`, "POST"),
   reindex: (id: string) => call<BaseProduct>(`/products/${id}/reindex`, "POST"),
   orders: () => call<Order[]>("/orders"),
   decide: (id: string, status: Exclude<OrderStatus, "pending">, sellerNote?: string | null) =>

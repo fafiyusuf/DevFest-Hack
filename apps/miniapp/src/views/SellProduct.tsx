@@ -2,7 +2,7 @@ import { Camera } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { conditionLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
-import type { ProductInput, Specs } from "../../../shared/types";
+import { specsOf, type ProductInput, type Specs } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type ImportCandidate, type SellerProduct } from "../api";
 import { ErrorNote, ProductImage, TopBar } from "../components/ui";
@@ -12,14 +12,14 @@ import { Labelled, useAction } from "./Sell";
 
 /** What the post says replaces what is listed. What it does not say stays as it was, or empty. */
 function startValues(product?: SellerProduct, post?: ImportCandidate) {
-  const { cpu, ramGb, storageGb, isProduct: _isProduct, ...stated } = post?.fields ?? {};
+  const { cpu: _cpu, ramGb: _ramGb, storageGb: _storageGb, moreSpecs: _more, isProduct: _isProduct, ...stated } = post?.fields ?? {};
   const fromPost = Object.fromEntries(Object.entries(stated).filter(([, value]) => value !== null)) as Partial<ProductInput>;
-  const specs: Specs = { ...product?.specs, ...(cpu ? { cpu } : {}), ...(ramGb ? { ramGb } : {}), ...(storageGb ? { storageGb } : {}) };
+  const specs: Specs = { ...product?.specs, ...specsOf(post?.fields ?? {}) };
   return { ...product, ...fromPost, specs };
 }
 
 export default function SellProduct({ product, post }: { product?: SellerProduct; post?: ImportCandidate }) {
-  const { back } = useShared();
+  const { back, replace } = useShared();
   const me = useLoad(merchant.me, "merchant");
   const { busy, error, run } = useAction();
   const [start] = useState(() => startValues(product, post));
@@ -47,12 +47,14 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
       brand: text("brand"),
       model: text("model"),
       priceEtb: Number(text("priceEtb")),
+      minPriceEtb: text("minPriceEtb") ? Number(text("minPriceEtb")) : null,
       condition: text("condition") ?? "",
       available: stock === "yes" ? true : stock === "no" ? false : null,
       description: text("description"),
       specs,
     };
     const done = await run(async () => {
+      if (input.minPriceEtb && input.minPriceEtb >= input.priceEtb) throw new Error(t("s.prod.minPriceHigh"));
       if (post) return merchant.publishImport(post.id, { ...input, usePhoto: form.has("usePhoto") });
       const saved = savedId ? await merchant.updateProduct(savedId, input) : await merchant.createProduct(input);
       setSavedId(saved.id);
@@ -104,6 +106,14 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
               ))}
             </select>
           </Labelled>
+        </div>
+        <div>
+          <Labelled label={t("s.prod.minPrice")}>
+            <input name="minPriceEtb" type="number" inputMode="numeric" min={1} max={1_000_000_000} step={1} defaultValue={product?.minPriceEtb ?? ""} aria-describedby="min-price-hint" className="field" />
+          </Labelled>
+          <p id="min-price-hint" className="mt-1.5 text-[13px] text-muted">
+            {t("s.prod.minPriceHint")}
+          </p>
         </div>
         <Labelled label={t("s.prod.stock")}>
           <select name="stock" defaultValue={start.available === true ? "yes" : start.available === false ? "no" : ""} className="field">
@@ -158,7 +168,8 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
                 type="button"
                 disabled={busy}
                 onClick={async () => {
-                  if (await run(() => merchant.deleteProduct(product.id))) back();
+                  // The page before this one may be the deleted product.
+                  if (await run(() => merchant.deleteProduct(product.id))) replace({ name: "sell", tab: "products" });
                 }}
                 className="btn flex-1 bg-clay text-surface"
               >

@@ -3,7 +3,7 @@ import { conditionLabel, etb, shortSpecs } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { Product } from "../api";
 import { useShared } from "../nav";
-import { Availability, ChannelTag, ProductImage, SampleTag } from "./ui";
+import { Availability, ChannelTag, MarketNote, ProductImage, SampleTag, ShopName } from "./ui";
 
 export function CompareToggle({ product }: { product: Product }) {
   const { compared, toggleCompare } = useShared();
@@ -21,7 +21,7 @@ export function CompareToggle({ product }: { product: Product }) {
   );
 }
 
-/** Only what helps to choose. The shop and the last check are on the product's own screen. */
+/** Only what helps to choose: price, seller, and how the price compares. The last check is on the product's own screen. */
 export default function ProductCard({ product }: { product: Product }) {
   const { go } = useShared();
   return (
@@ -31,9 +31,11 @@ export default function ProductCard({ product }: { product: Product }) {
         <span className="flex w-full flex-1 flex-col p-3">
           <span className="text-[17px] font-bold text-forest">{etb(product.priceEtb)}</span>
           <span className="line-clamp-2 leading-snug font-semibold">{product.name}</span>
-          <span className="mt-0.5 mb-2 truncate text-[13px] text-muted">{[conditionLabel(product.condition), shortSpecs(product.specs)].filter(Boolean).join(" · ")}</span>
-          <span className="mt-auto">
-            <ChannelTag sourceUrl={product.sourceUrl} className="mb-0.5" />
+          <span className="mt-0.5 truncate text-[13px] text-muted">{[conditionLabel(product.condition), shortSpecs(product.specs)].filter(Boolean).join(" · ")}</span>
+          <ShopName shop={product.shop} className="mt-1" />
+          <ChannelTag product={product} className="mt-0.5" />
+          <MarketNote product={product} className="mt-0.5" />
+          <span className="mt-auto pt-2">
             <Availability available={product.available} />
           </span>
         </span>

@@ -68,7 +68,9 @@ If you add a Voyage key later, `npm run embed -w api` embeds the listings that a
 
 A shop opened from the Mini App is connected already.
 
-To import from a shop's public channel, the owner adds the bot to the channel as an administrator and enters the channel's name under Sell, Channel. The server checks with Telegram that both the person and the bot are administrators. New and edited posts then wait for review. Older posts are not imported, and Telegram does not report deleted ones.
+To import from a shop's public channel, the owner adds the bot to the channel as an administrator and enters the channel's name under Sell, Channel. The server checks with Telegram that both the person and the bot are administrators. New and edited posts then wait for review. Telegram does not show the bot posts from before it joined, so the owner forwards those to the bot. It does not report deleted posts either.
+
+A seller can also fill the shop from a public channel in one go: in the dashboard, open Import from Telegram and enter the channel's name. The server reads up to 100 posts from the public preview (`t.me/s/<channel>`), Gemini turns them into drafts, and each confirmed draft is saved and embedded like any other product. Posts are keyed by channel and post number, so importing again adds only new or edited ones. Products from the channels in `DEMO_CHANNELS` are always labelled as sample data.
 
 The owner can then answer the agent's questions by replying to them, accept orders, send a photo to draft a listing, and use `/login` or the button in the Sell tab to open the dashboard.
 

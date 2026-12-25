@@ -20,6 +20,7 @@ const limiter = (limit: number, minutes: number, keyGenerator: (request: Request
 export const aiLimit = limiter(20, 5, caller);
 export const writeLimit = limiter(40, 5, caller);
 export const agentTestLimit = limiter(20, 5, (request) => `seller:${request.seller?.id}`);
+export const importLimit = limiter(40, 5, (request) => `seller:${request.seller?.id}`);
 export const loginLimit = limiter(10, 15, (request) => {
   const email = typeof request.body?.email === "string" ? request.body.email.trim().toLowerCase() : "";
   return `${ipKeyGenerator(request.ip ?? "")}:${email}`;

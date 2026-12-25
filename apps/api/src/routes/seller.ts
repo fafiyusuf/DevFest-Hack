@@ -12,10 +12,13 @@ import { answerEscalation, saveAnswer, skipSaving } from "../escalations.js";
 import { requireOwner, requireSeller, sellerForShop, signIn, signOut, startSession } from "../identity.js";
 import { LANGUAGES } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
-import { agentTestLimit, loginLimit } from "../limits.js";
+import { agentTestLimit, importLimit, loginLimit } from "../limits.js";
 import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
+import { startTrial } from "../pro.js";
 import { createProduct, optionalText, productInput, sellerProduct, updateProduct } from "../products.js";
+import { dismissImport, importPage, openImports, publishImport } from "../telegram/channel.js";
 import { telegram } from "../telegram/client.js";
+import { channelUsername } from "../telegram/publicPage.js";
 
 export const shopInput = z.object({
   name: z.string().trim().min(2).max(80),
@@ -43,6 +46,7 @@ export const shopSelect = {
   agentEnabled: true,
   ownerLanguage: true,
   isSample: true,
+  proUntil: true,
 } as const;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } });
@@ -94,6 +98,12 @@ export function sellerRoutes(provider: AiProvider | null) {
     response.json(await prisma.shop.update({ where: { id: request.seller!.shopId }, data, select: shopSelect }));
   });
 
+  router.post("/pro", requireOwner, async (request, response) => {
+    const { shopId } = request.seller!;
+    await startTrial(shopId);
+    response.status(201).json(await prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: shopSelect }));
+  });
+
   /** Opens the bot and connects the owner's Telegram account to this shop. */
   router.post("/telegram-link", requireOwner, async (request, response) => {
     if (!telegram.client) throw new HttpError(503, "The bot needs BOT_TOKEN on the server");
@@ -137,6 +147,30 @@ export function sellerRoutes(provider: AiProvider | null) {
   });
 
   /** "Still correct": price and stock did not change, and shoppers see that it was checked. */
+  // Importing from a public Telegram channel. Posts become drafts, and only a confirmed draft becomes a product.
+
+  router.get("/imports", async (request, response) => {
+    const { shopId } = request.seller!;
+    const channel = await prisma.shopChannel.findUnique({ where: { shopId }, select: { username: true } });
+    response.json({ channel: channel?.username ?? null, drafts: await openImports(shopId) });
+  });
+
+  /** One page of posts per request. The dashboard asks for the next one with `before`. */
+  router.post("/imports", importLimit, async (request, response) => {
+    const { username, before } = parse(z.object({ username: channelUsername, before: z.number().int().min(2).max(2_147_483_647).optional() }), request.body);
+    response.json(await importPage(provider, request.seller!.shopId, username, before));
+  });
+
+  router.post("/imports/:id/publish", async (request, response) => {
+    const data = parse(productInput.extend({ usePhoto: z.boolean() }), request.body);
+    response.status(201).json(await publishImport(param(request, "id"), request.seller!.shopId, data));
+  });
+
+  router.post("/imports/:id/dismiss", async (request, response) => {
+    await dismissImport(param(request, "id"), request.seller!.shopId);
+    response.status(204).end();
+  });
+
   router.post("/products/:id/confirm", async (request, response) => {
     const { id } = await ownProduct(param(request, "id"), request.seller!.shopId);
     response.json(await prisma.product.update({ where: { id }, data: { confirmedAt: new Date() }, select: sellerProduct }));

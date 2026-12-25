@@ -1,14 +1,17 @@
-import { describe as describeListing } from "../src/ai/catalogue.js";
+import { describe as describeListing, findByIds } from "../src/ai/catalogue.js";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiProvider } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
+import { decide } from "../src/bargain.js";
 import { prisma } from "../src/db.js";
 import { hashPassword } from "../src/identity.js";
+import { retry } from "../src/ai/indexing.js";
 import { search } from "../src/ai/voyage.js";
 import { telegram, type SendOptions } from "../src/telegram/client.js";
+import { parsePage, web } from "../src/telegram/publicPage.js";
 
 if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a throwaway database to run the API tests");
 
@@ -408,9 +411,129 @@ describe("the seller agent", () => {
   });
 });
 
+describe("bargaining for the seller", () => {
+  const LIMIT = 40123;
+  // A new shopper for each test, because messages are limited per person.
+  let buyerId = 900;
+  let buyer: string;
+  const offer = (offer_etb: number | null): AgentStep => [["check_offer", { product_id: laptop, offer_etb }]];
+  const order = (): AgentStep => [["create_order_request", { product_id: laptop, qty: 1 }]];
+  const say = async (thread: string | null, text: string, ...steps: AgentStep[]) => {
+    agentSteps(...steps);
+    return (thread ? await call(`/conversations/${thread}/messages`, { as: buyer, body: { text } }) : await call("/conversations", { as: buyer, body: { productId: laptop, text } })).body;
+  };
+  beforeEach(async () => {
+    buyer = signedInitData(++buyerId, "Buyer");
+    await prisma.product.update({ where: { id: laptop }, data: { minPriceEtb: LIMIT } });
+  });
+  afterAll(async () => void (await prisma.product.update({ where: { id: laptop }, data: { minPriceEtb: null } })));
+
+  it("steps down, accepts within the limit, and never goes below it", () => {
+    const base = { listed: 45000, limit: 40000 };
+    expect(decide({ ...base, standing: 45000, rounds: 0, offer: null })).toEqual({ decision: "counter", price: 43000, rounds: 1 });
+    expect(decide({ ...base, standing: 43000, rounds: 1, offer: null }).decision).toBe("name_a_price");
+    expect(decide({ ...base, standing: 43000, rounds: 1, offer: 41000 })).toMatchObject({ decision: "counter", price: 42000 });
+    expect(decide({ ...base, standing: 42000, rounds: 2, offer: 41000 })).toMatchObject({ decision: "accept", price: 41000 });
+    // Taking our own price, or offering more, never costs the customer more than they were told.
+    expect(decide({ ...base, standing: 42000, rounds: 2, offer: 44000 })).toMatchObject({ decision: "accept", price: 42000 });
+    expect(decide({ ...base, standing: 45000, rounds: 0, offer: 1 })).toMatchObject({ decision: "too_low", price: 45000 });
+    expect(decide({ ...base, standing: 41000, rounds: 6, offer: 40500 })).toMatchObject({ decision: "owner", price: 41000 });
+    for (const [listed, limit] of [[45000, 44999], [45000, 40123], [900, 1], [10, 7], [1_000_000, 999_000]]) {
+      let state = { price: listed, rounds: 0 };
+      for (let round = 0; round < 10; round++) {
+        const result = decide({ listed, limit, standing: state.price, rounds: state.rounds, offer: limit - 1 || null });
+        expect(result.price).toBeGreaterThanOrEqual(limit);
+        expect(result.price).toBeLessThanOrEqual(state.price);
+        state = result;
+      }
+    }
+  });
+
+  it("bargains to an order at the agreed price, and nobody but the seller sees the limit", async () => {
+    const first = await say(null, "Can you do 41,000?", offer(41000), "I can do 43,500 ETB for you.");
+    expect(first.messages.at(-1)).toMatchObject({ role: "agent", text: "I can do 43,500 ETB for you.", escalated: false });
+    expect(first.yourPriceEtb).toBe(43500);
+    expect((await call(`/products/${laptop}`, { as: buyer })).body.yourPriceEtb).toBe(43500);
+    expect((await call(`/products/${laptop}`, { as: dawit })).body.yourPriceEtb).toBeNull();
+
+    // Ordering in the same message as the deal is not possible. The yes has to come afterwards.
+    await say(first.id, "ok 43,500 is fine", offer(43500), "One Latitude for 43,500 ETB. Shall I send the request?");
+    expect((await call("/seller/orders", { cookie: sellerA })).body).toHaveLength(0);
+    await say(first.id, "Yes", order(), "Sent. The shop will answer soon.");
+    const [placed] = (await call("/seller/orders", { cookie: sellerA })).body;
+    expect(placed).toMatchObject({ priceEtb: 43500, listedPriceEtb: 45000 });
+
+    const everythingSent = JSON.stringify([chat.mock.calls, generateJson.mock.calls, (await call("/products")).body, (await call(`/products/${laptop}`, { as: buyer })).body, (await call(`/conversations/${first.id}`, { as: buyer })).body, (await call("/orders", { as: buyer })).body, sent]);
+    expect(everythingSent).not.toContain(String(LIMIT));
+    expect(everythingSent).not.toContain("minPriceEtb");
+    expect((await call("/seller/products", { cookie: sellerA })).body.find((row: { id: string }) => row.id === laptop).minPriceEtb).toBe(LIMIT);
+  });
+
+  it("does not let the model invent an offer, a price or an agreement", async () => {
+    const thread = await say(null, "Any discount? I have 20,000", offer(44000), "Yes, 39,000 ETB is fine.", "OK, 20,000 ETB.");
+    expect(thread.messages.at(-1).role).toBe("system");
+    expect(thread.yourPriceEtb).toBeNull();
+    const [run] = await prisma.agentRun.findMany({ where: { conversationId: thread.id } });
+    expect(JSON.stringify(run.steps)).toContain("did not write this number");
+  });
+
+  it("asks the owner when the seller set no limit, and drops the offer when the price changes", async () => {
+    const first = await say(null, "last price?", offer(null), "I can do 43,500 ETB.");
+    expect(first.yourPriceEtb).toBe(43500);
+    await prisma.product.update({ where: { id: laptop }, data: { minPriceEtb: null } });
+    expect((await call(`/conversations/${first.id}`, { as: buyer })).body.yourPriceEtb).toBeNull();
+    // Requests made without the agent follow the same rule.
+    expect((await call("/orders", { as: buyer, body: { productId: laptop } })).body.priceEtb).toBe(45000);
+    const second = await say(first.id, "43,000?", offer(43000), [["ask_owner", { question: "Customer offers 43,000 for the Latitude", product_id: laptop, reason: "Discount" }]], "I have asked the owner.");
+    expect(second.messages.at(-1)).toMatchObject({ role: "agent", escalated: true });
+  });
+});
+
+describe("sellers, comparisons and Pro", () => {
+  it("names the seller and compares the same item between shops", async () => {
+    await prisma.product.update({ where: { id: otherShopLaptop }, data: { minPriceEtb: 41000 } });
+    const { body } = await call("/products");
+    const find = (id: string) => body.find((row: { id: string }) => row.id === id);
+    expect(find(laptop)).toMatchObject({ shop: { name: "Shop A", pro: false }, market: { shops: 2, lowestEtb: 45000 } });
+    expect(find(otherShopLaptop)).toMatchObject({ shop: { name: "Shop B" }, market: { shops: 2, lowestEtb: 45000 } });
+    expect(find(soldOut).market).toBeNull();
+    expect(JSON.stringify(body)).not.toMatch(/proUntil|minPriceEtb/);
+  });
+
+  it("gives each shop one free trial that ends by itself", async () => {
+    const empty = await prisma.shop.create({ data: { name: "Empty", sellers: { create: { email: "empty@example.com", passwordHash: await hashPassword("correct horse") } } } });
+    expect((await call("/seller/pro", { cookie: await login("empty@example.com"), method: "POST" })).status).toBe(422);
+    await prisma.shop.delete({ where: { id: empty.id } });
+
+    expect((await call("/seller/pro", { method: "POST" })).status).toBe(401);
+    const both = await Promise.all([call("/seller/pro", { cookie: sellerB, method: "POST" }), call("/seller/pro", { cookie: sellerB, method: "POST" })]);
+    expect(both.map((item) => item.status).sort()).toEqual([201, 409]);
+    expect((await call(`/products/${otherShopLaptop}`)).body.shop.pro).toBe(true);
+    await prisma.shop.update({ where: { id: shopB }, data: { proUntil: new Date(Date.now() - 1000) } });
+    expect((await call(`/products/${otherShopLaptop}`)).body.shop.pro).toBe(false);
+    // Saving the shop cannot extend it.
+    const { shop } = (await call("/seller/me", { cookie: sellerB })).body;
+    await call("/seller/shop", { cookie: sellerB, method: "PUT", body: { ...shop, proUntil: "2099-01-01T00:00:00.000Z" } });
+    expect((await call(`/products/${otherShopLaptop}`)).body.shop.pro).toBe(false);
+  });
+});
+
 describe("search index", () => {
   const input = { name: "Zenbook 14", category: "Laptop", brand: "ASUS", model: "Zenbook 14", priceEtb: 58000, condition: "new", available: true, description: null, specs: { ramGb: 16 } };
   const vector = Array.from({ length: 1024 }, (_, index) => (index === 0 ? 1 : 0));
+
+  it("embeds what went over the limit later, all in one request", async () => {
+    const embed = vi.fn(async (texts: string[]) => (texts.length < 2 ? Promise.reject(new Error("429")) : texts.map(() => vector)));
+    search.models = { embed, rerank: async () => [] };
+    retry.delayMs = 150;
+    const saved = await Promise.all(["Zenbook A", "Zenbook B"].map(async (name) => (await call("/seller/products", { cookie: sellerA, body: { ...input, name } })).body));
+    retry.delayMs = 25_000;
+    expect(saved.map((product) => product.embeddingStatus)).toEqual(["failed", "failed"]);
+    const ids = { id: { in: saved.map((product) => product.id) } };
+    await vi.waitFor(async () => expect(await prisma.product.count({ where: { ...ids, embeddingStatus: "ready" } })).toBe(2), { timeout: 3000 });
+    expect(embed.mock.calls.filter(([texts]) => texts.length > 1)).toHaveLength(1);
+    await prisma.product.deleteMany({ where: ids });
+  });
 
   it("embeds on save, skips price changes, and re-embeds changed text", async () => {
     const embed = vi.fn(async (texts: string[]) => texts.map(() => vector));
@@ -647,9 +770,36 @@ describe("selling from Telegram", () => {
     expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ origin: "channel", sourceUrl: "https://t.me/sara_shop/1" }]);
     // Buyers get the post's link, which names the channel.
     const listed = (await call("/products?q=omen")).body;
-    expect(listed).toMatchObject([{ sourceUrl: "https://t.me/sara_shop/1" }]);
-    expect(describeListing(listed[0])).toMatchObject({ cameFrom: "Telegram channel @sara_shop" });
-    expect(describeListing({ ...listed[0], sourceUrl: null }).cameFrom).toContain("not from any Telegram channel");
+    expect(listed).toMatchObject([{ sourceUrl: "https://t.me/sara_shop/1", shop: { name: "Sara Computers", channel: "@sara_shop" } }]);
+    // Every item of the shop names its channel, also one added by hand. So does the list of shops.
+    const byHand = (await call("/seller/products", { as: sara, body: { ...product, name: "Handmade listing" } })).body;
+    expect((await call(`/products/${byHand.id}`)).body).toMatchObject({ sourceUrl: null, shop: { channel: "@sara_shop" } });
+    const shops = (await call("/shops")).body;
+    expect(shops.find((shop: { name: string }) => shop.name === "Sara Computers")).toMatchObject({ channel: "@sara_shop", pro: false });
+    expect(shops.find((shop: { name: string }) => shop.name === "Shop B").channel).toBeNull();
+    expect(JSON.stringify(shops)).not.toMatch(/proUntil|channelId|-100500/);
+    await prisma.product.delete({ where: { id: byHand.id } });
+
+    const [row] = await findByIds([listed[0].id]);
+    expect(describeListing(row)).toMatchObject({ cameFrom: "Telegram channel @sara_shop", shopChannel: "@sara_shop" });
+    expect(describeListing({ ...row, shop: { ...row.shop, channel: null } }).shopChannel).toContain("not connected");
+    expect(describeListing({ ...row, sourceUrl: null }).cameFrom).toContain("not from any Telegram channel");
+
+    // The owner forwards posts from before the bot joined. A bunch gets one answer, and only the shop's own channel counts.
+    aiAnswers({ ...read, name: "HP Elite x2", priceEtb: 51000 }, { ...read, name: "HP Spectre", priceEtb: 72000 });
+    const forward = (from: number, messageId: number, text: string, channelId = -100500) =>
+      call("/telegram/webhook", { headers, body: { update_id: ++updateId, message: { message_id: updateId, from: { id: from, first_name: "Sara" }, chat: { id: from, type: "private" }, text, forward_origin: { type: "channel", chat: { id: channelId }, message_id: messageId, date: 1_790_000_000 } } } });
+    const answers = () => sent.filter((item) => item.chatId === "700" && JSON.stringify(item.options?.buttons ?? []).includes("?sell=channel") && item.text.includes("2"));
+    const earlier = answers().length;
+    await Promise.all([forward(700, 90, "HP Elite x2, used, 51000 birr. Call 0911 22 33 44"), forward(700, 91, "HP Spectre, used, 72000 birr"), forward(700, 90, "HP Elite x2, used, 51000 birr. Call 0911 22 33 44")]);
+    await vi.waitFor(() => expect(answers().length).toBe(earlier + 1), { timeout: 5000 });
+    await forward(700, 92, "From another channel, 1000 birr", -100999);
+    await forward(701, 93, "Not the owner, 1000 birr");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const older = await prisma.importCandidate.findMany({ where: { messageId: { gte: 90 } }, orderBy: { messageId: "asc" } });
+    expect(older).toMatchObject([{ messageId: 90, status: "review", sourceUrl: "https://t.me/sara_shop/90" }, { messageId: 91, status: "review" }]);
+    expect(JSON.stringify(older)).not.toContain("0911");
+    await prisma.importCandidate.deleteMany({ where: { messageId: { gte: 90 } } });
 
     // An edited post proposes a change to the same listing.
     aiAnswers({ ...read, priceEtb: 90000 });
@@ -665,6 +815,84 @@ describe("selling from Telegram", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(generateJson).not.toHaveBeenCalled();
     await prisma.shop.updateMany({ where: { name: "Sara Computers" }, data: { ownerTelegramId: null } });
+  });
+});
+
+describe("importing from a public channel", () => {
+  const view = Buffer.from('{"c":-777000111,"p":1}').toString("base64url");
+  const html = (channel: string, posts: [number, string, string?][]) =>
+    `<div class="tgme_channel_info_header_title"><span>Test shop</span></div>${posts
+      .map(([id, text, extra = ""]) => `<div class="tgme_widget_message ${extra}" data-post="${channel}/${id}" data-view="${view}"><div class="tgme_widget_message_text js-message_reply_text">A quoted post, 1 birr</div><a class="tgme_widget_message_photo_wrap" style="width:4px;background-image:url('https://cdn4.telesco.pe/file/${id}.jpg')"></a><div class="tgme_widget_message_text js-message_text">${text}</div><time datetime="2026-12-20T10:00:00+00:00"></time></div>`)
+      .join("")}`;
+  const entry = (id: number, extra: object = {}) => ({ id, isProduct: true, name: `Item ${id}`, category: "Phone", brand: null, model: null, priceEtb: null, condition: null, available: null, cpu: null, ramGb: null, storageGb: null, moreSpecs: [], description: null, ...extra });
+  const run = (cookie: string, body: object = { username: "@testing123454567890" }) => call("/seller/imports", { cookie, body });
+  const drafts = async (cookie: string) => (await call("/seller/imports", { cookie })).body.drafts;
+
+  it("reads posts, skips notices and quotes, and finds older pages", () => {
+    const page = parsePage(html("shop_x", [[1, "Channel created", "service_message"], [4, "Phone<br/>10 birr &amp; more"], [7, "Shoes"]]));
+    expect(page).toMatchObject({ channelId: "-100777000111", username: "shop_x", title: "Test shop", next: null });
+    expect(page.posts.map(({ messageId, text }) => [messageId, text])).toEqual([[4, "Phone\n10 birr & more"], [7, "Shoes"]]);
+    expect(parsePage(html("shop_x", [[30, "Phone"], [31, "Shoes"]])).next).toBe(30);
+    expect(parsePage(html("shop_x", [[30, "Phone"]]), 30).next).toBeNull();
+    expect(parsePage(html("shop_x", [[5, "x"]]).replaceAll("cdn4.telesco.pe", "169.254.169.254")).posts[0].photoUrl).toBeNull();
+  });
+
+  it("makes drafts from what posts state, once per post, and lists only what is confirmed", async () => {
+    let posts: [number, string, string?][] = [
+      [10, "Galaxy A15, new, RAM 6GB, 18,500 birr. Call 0911 22 33 44", undefined],
+      [11, "Merry Christmas to our customers"],
+      [12, "ThinkPad, used, 46,000 birr. ተሽጧል"],
+      [13, "Redmi, ask for the price"],
+      [14, "ThinkPad,  used, 46,000 birr. ተሽጧል"],
+    ];
+    web.page = vi.fn(async () => html("testing123454567890", posts));
+    aiAnswers({ posts: [entry(10, { name: "Galaxy A15", priceEtb: 18500, condition: "new", ramGb: 6, storageGb: 128, moreSpecs: [{ name: "Colour", value: "Black" }, { name: "Screen", value: "6.5 inch" }] }), entry(11, { isProduct: false }), entry(12, { name: "ThinkPad", priceEtb: 46000, condition: "used", available: true }), entry(13, { name: "Redmi", priceEtb: 21000, available: true })] });
+    const calls = generateJson.mock.calls.length;
+    expect((await run(sellerA)).body).toMatchObject({ demo: true, seen: 5, added: 3, notProducts: 1, already: 1, failed: 0, next: 10 });
+    expect(JSON.stringify(generateJson.mock.calls.slice(calls))).not.toContain("0911");
+    const list = await drafts(sellerA);
+    const find = (id: number) => list.find((draft: { sourceUrl: string }) => draft.sourceUrl.endsWith(`/${id}`));
+    // What the post does not say is empty, even when the model filled it in.
+    expect(find(10)).toMatchObject({ demo: true, fields: { priceEtb: 18500, ramGb: 6, storageGb: null, moreSpecs: [{ name: "Colour", value: "Black" }] } });
+    expect(find(12).fields.available).toBe(false);
+    expect(find(13).fields).toMatchObject({ priceEtb: null, condition: null, available: null });
+
+    // The same page again: no new drafts, and the AI is not asked.
+    expect((await run(sellerA)).body).toMatchObject({ added: 0, already: 5 });
+    expect(generateJson.mock.calls.length).toBe(calls + 1);
+    expect(await drafts(sellerA)).toHaveLength(3);
+
+    const input = { name: "Galaxy A15", category: "Phone", brand: "Samsung", model: "Galaxy A15", priceEtb: 18500, condition: "new", available: null, description: null, specs: { ramGb: 6 }, usePhoto: false };
+    const confirm = (cookie: string) => call(`/seller/imports/${find(10).id}/publish`, { cookie, body: input });
+    expect((await confirm(sellerB)).status).toBe(404);
+    expect((await Promise.all([confirm(sellerA), confirm(sellerA)])).map((item) => item.status).sort()).toEqual([201, 409]);
+    const [product] = await prisma.product.findMany({ where: { name: "Galaxy A15" } });
+    // The demo channel's items always carry the sample label, in a real shop too.
+    expect(product).toMatchObject({ shopId: shopA, origin: "channel", sourceUrl: "https://t.me/testing123454567890/10", isSample: true });
+
+    // After publishing, only an edited post comes back, as a change to the same listing.
+    posts = posts.map(([id, text]) => [id, id === 10 ? text.replace("18,500", "17,900") : text]);
+    aiAnswers({ posts: [entry(10, { name: "Galaxy A15", priceEtb: 17900, condition: "new" })] });
+    expect((await run(sellerA)).body).toMatchObject({ added: 1, already: 4 });
+    expect((await drafts(sellerA)).find((draft: { productId: string }) => draft.productId === product.id)).toMatchObject({ status: "changed", fields: { priceEtb: 17900 } });
+    expect(await prisma.product.count({ where: { name: "Galaxy A15" } })).toBe(1);
+
+    // Another shop cannot take over a channel that is already in use.
+    expect((await run(sellerB)).status).toBe(422);
+    expect(await drafts(sellerB)).toEqual([]);
+    await prisma.importCandidate.deleteMany({ where: { channelId: "-100777000111" } });
+    await prisma.product.delete({ where: { id: product.id } });
+  });
+
+  it("says when there is no such channel, and keeps unread posts for the next time", async () => {
+    web.page = async () => null;
+    expect((await run(sellerA, { username: "https://t.me/s/private_one" })).status).toBe(404);
+    expect((await run(sellerA, { username: "not a name!" })).status).toBe(400);
+    expect((await call("/seller/imports", { body: { username: "shop_x" } })).status).toBe(401);
+    web.page = async () => html("shop_x", [[2, "Phone, 100 birr"]]);
+    generateJson.mockRejectedValueOnce(new Error("busy")).mockRejectedValueOnce(new Error("busy"));
+    expect((await run(sellerA)).body).toMatchObject({ demo: true, added: 0, failed: 1 });
+    expect(await prisma.importCandidate.count({ where: { channelId: "-100777000111" } })).toBe(0);
   });
 });
 

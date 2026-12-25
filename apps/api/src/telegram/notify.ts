@@ -49,7 +49,8 @@ export const notifyOwnerOfOrder = (orderId: string) =>
       product: order.product.name,
       total: etb((order.priceEtb ?? order.product.priceEtb) * order.quantity),
     });
-    await telegram.client.send(shop.ownerTelegramId, order.message ? `${text}\n\n“${order.message}”` : text, {
+    const agreed = order.listedPriceEtb === null ? "" : `\n${t(language, "s.ord.negotiated", { price: etb(order.listedPriceEtb) })}`;
+    await telegram.client.send(shop.ownerTelegramId, `${text}${agreed}${order.message ? `\n\n“${order.message}”` : ""}`, {
       buttons: [
         [
           { text: t(language, "bot.accept"), callback_data: `order:confirmed:${order.id}` },
@@ -68,7 +69,7 @@ export const notifyOwnerOfImport = (candidateId: string) =>
     const { shop, text } = await prisma.importCandidate.findUniqueOrThrow({ where: { id: candidateId }, include: { shop: true } });
     if (!telegram.client || !shop.ownerTelegramId) return;
     const language = asLanguage(shop.ownerLanguage);
-    await telegram.client.send(shop.ownerTelegramId, `${t(language, "bot.import")}\n\n${text.slice(0, 200)}`, { buttons: openApp(language, "?sell") });
+    await telegram.client.send(shop.ownerTelegramId, `${t(language, "bot.import")}\n\n${text.slice(0, 200)}`, { buttons: openApp(language, "?sell=channel") });
   });
 
 /** Tells the shopper about a reply. Telegram refuses if they never allowed messages, which is fine. */

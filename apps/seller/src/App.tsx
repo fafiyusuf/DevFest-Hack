@@ -1,5 +1,5 @@
 import { Badge, Button, Drawer } from "antd";
-import { Bot, ChartColumn, LayoutDashboard, LogOut, Menu, MessagesSquare, Package, ReceiptText, Settings, type LucideIcon } from "lucide-react";
+import { Bot, ChartColumn, LayoutDashboard, LogOut, Menu, MessagesSquare, Package, ReceiptText, Send, Settings, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useLanguage, type TextKey } from "../../shared/i18n";
 import LanguageSelect from "../../shared/LanguageSelect";
@@ -10,15 +10,18 @@ import { Loaded, SampleTag } from "./ui";
 import Agent from "./views/Agent";
 import Analytics from "./views/Analytics";
 import Enquiries from "./views/Enquiries";
+import Import from "./views/Import";
 import Login from "./views/Login";
 import Orders from "./views/Orders";
 import Overview from "./views/Overview";
+import ProCard from "./views/ProCard";
 import Products from "./views/Products";
 import ShopSettings from "./views/ShopSettings";
 
 const NAV: { page: Page; label: TextKey; icon: LucideIcon }[] = [
   { page: "overview", label: "s.nav.overview", icon: LayoutDashboard },
   { page: "products", label: "s.nav.products", icon: Package },
+  { page: "import", label: "s.imp.title", icon: Send },
   { page: "enquiries", label: "s.nav.enquiries", icon: MessagesSquare },
   { page: "orders", label: "s.nav.orders", icon: ReceiptText },
   { page: "agent", label: "s.nav.agent", icon: Bot },
@@ -120,8 +123,15 @@ function Workspace({ me, onMe, onLogout }: { me: Me; onMe: (me: Me) => void; onL
               <SampleTag /> {t("s.sampleShop")}
             </p>
           )}
-          {page === "overview" && <Overview stats={stats} />}
+          {page === "overview" && (
+            <>
+              <Overview stats={stats} />
+              <div className="h-6" />
+              <ProCard />
+            </>
+          )}
           {page === "products" && <Products />}
+          {page === "import" && <Import />}
           {page === "enquiries" && <Enquiries selectedId={id} />}
           {page === "orders" && <Orders />}
           {page === "agent" && <Agent stats={stats.data} />}

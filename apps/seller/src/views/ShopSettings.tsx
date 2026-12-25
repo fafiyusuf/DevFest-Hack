@@ -5,7 +5,7 @@ import { api, errorText, type Shop } from "../api";
 import { useSession } from "../nav";
 import { PageHeader } from "../ui";
 
-type Values = Omit<Shop, "id" | "isSample" | "agentEnabled">;
+type Values = Omit<Shop, "id" | "isSample" | "agentEnabled" | "proUntil">;
 
 const POLICIES: { name: keyof Values; label: TextKey; placeholder: TextKey }[] = [
   { name: "deliveryPolicy", label: "s.set.delivery", placeholder: "s.set.deliveryHint" },

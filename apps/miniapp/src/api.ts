@@ -1,10 +1,15 @@
 import { demoProducts } from "../../demo-products";
-import type { Message, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread, ThreadProduct, ThreadStatus } from "../../shared/types";
+import type { ImportCandidate, Message, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread, ThreadProduct, ThreadStatus } from "../../shared/types";
 import { chosenLanguage, t, type Language, type TextKey } from "../../shared/i18n";
 import { initData } from "./telegram";
 
-export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null } };
-export type Shop = { id: string; name: string; location: string | null; description: string | null; isSample: boolean; productCount: number };
+export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null; pro?: boolean; /** "@name" of the Telegram channel the shop connected. */ channel?: string | null };
+  /** The same item in the same condition, when at least two shops list it. */
+  market?: { shops: number; lowestEtb: number } | null;
+  /** What the shop's agent offered this shopper. */
+  yourPriceEtb?: number | null;
+};
+export type Shop = { id: string; name: string; location: string | null; description: string | null; isSample: boolean; pro: boolean; channel: string | null; productCount: number };
 export type PriceRange = {
   productId: string;
   name: string;
@@ -26,7 +31,7 @@ export type Insights = {
   oldest: string | null;
   newest: string | null;
   includesSample: boolean;
-  listings: { id: string; priceEtb: number; condition: string; shopName: string; sourceUrl: string | null; confirmedAt: string }[];
+  listings: { id: string; priceEtb: number; condition: string; shopName: string; channel: string | null; sourceUrl: string | null; confirmedAt: string }[];
 };
 export type Recommendation = { product: Product; reason: string | null; tradeOff: string | null; overBudget: boolean };
 export type AssistantAnswer = {
@@ -55,6 +60,7 @@ export type Thread = {
   product: ThreadProduct;
   shop: { id: string; name: string };
   messages: Message[];
+  yourPriceEtb?: number | null;
 };
 export type SellerProduct = BaseProduct & { requests: number; enquiries: number };
 export type Merchant =
@@ -71,18 +77,7 @@ export type Merchant =
     };
 export type Account = { email: string; password: string };
 export type NewShop = Pick<SellerShop, "name" | "location" | "phone" | "openingHours" | "deliveryPolicy" | "paymentPolicy" | "returnPolicy" | "ownerLanguage"> & { account: Account };
-/** A channel post waiting for the seller. A field the post does not state is null. */
-export type ImportCandidate = {
-  id: string;
-  text: string;
-  fields: Partial<Omit<ProductInput, "specs"> & { cpu: string | null; ramGb: number | null; storageGb: number | null }> & { isProduct?: boolean };
-  status: "review" | "changed";
-  sourceUrl: string;
-  productId: string | null;
-  observedAt: string;
-  hasPhoto: boolean;
-  alreadyListed: { id: string; name: string; priceEtb: number } | null;
-};
+export type { ImportCandidate };
 export type Explanation = { summary: string; specs: { label: string; meaning: string }[] };
 export type Comparison = { summary: string; bestFor: { productId: string; text: string }[] };
 
@@ -142,6 +137,7 @@ export const api = {
   config: () => (isPreview ? Promise.resolve({ demoShopper: false }) : call<{ demoShopper: boolean }>("/config")),
   products: () => (isPreview ? Promise.resolve<Product[]>(demoProducts) : call<Product[]>("/products")),
   shops: () => (isPreview ? Promise.resolve<Shop[]>([]) : call<Shop[]>("/shops")),
+  shopProducts: (shopId: string) => (isPreview ? Promise.resolve<Product[]>(demoProducts.filter((product) => product.shop.id === shopId)) : call<Product[]>(`/products?shopId=${id(shopId)}`)),
   priceRanges: () => (isPreview ? Promise.resolve<PriceRange[]>([]) : call<PriceRange[]>("/price-ranges")),
   product: (productId: string) => {
     const preview = demoProducts.find((product) => product.id === productId);
@@ -173,6 +169,7 @@ export const merchant = {
   saveAccount: (body: Account) => sell<{ email: string }>("/merchant/account", { method: "PUT", body, errors: { 400: "sell.accountCheck", 422: "sell.emailTaken" } }),
   dashboardLink: () => sell<{ url: string }>("/merchant/dashboard-link", { method: "POST", errors: { 503: "bot.noAddress" } }),
   saveShop: (body: SellerShop) => sell<SellerShop>("/seller/shop", { method: "PUT", body }),
+  startPro: () => sell<SellerShop>("/seller/pro", { method: "POST", errors: { 422: "pro.needProduct" } }),
   products: () => sell<SellerProduct[]>("/seller/products"),
   createProduct: (body: ProductInput) => sell<BaseProduct>("/seller/products", { body }),
   updateProduct: (productId: string, body: ProductInput) => sell<BaseProduct>(`/seller/products/${id(productId)}`, { method: "PATCH", body }),

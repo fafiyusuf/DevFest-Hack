@@ -6,12 +6,11 @@ import LanguageSelect from "../../../shared/LanguageSelect";
 import { api, isPreview, type Product } from "../api";
 import ProductCard from "../components/ProductCard";
 import PriceRangeBar from "../components/PriceRangeBar";
-import { CardSkeletons, Empty, ErrorNote, SampleTag, Sheet } from "../components/ui";
+import { CardSkeletons, Channel, Empty, ErrorNote, SampleTag, Sheet, ShopMark, ShopName } from "../components/ui";
 import { useShared } from "../nav";
+import { suggestions } from "../suggestions";
 import { displayName } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
-
-const EXAMPLES: TextKey[] = ["home.example1", "home.example2", "home.example3"];
 
 const FILTERS: { label: TextKey; test: (product: Product) => boolean }[] = [
   { label: "filter.inStock", test: (product) => product.available === true },
@@ -19,6 +18,16 @@ const FILTERS: { label: TextKey; test: (product: Product) => boolean }[] = [
   { label: "filter.ram", test: (product) => Number(product.specs.ramGb) >= 16 },
   { label: "filter.new", test: (product) => product.condition === "new" },
 ];
+
+/** Pro shops take turns: one product per shop, then the next, and another shop starts every hour. */
+function featuredFrom(products: Product[]) {
+  const shops = new Map<string, Product[]>();
+  for (const product of products) if (product.shop.pro && product.available !== false) shops.set(product.shop.id, [...(shops.get(product.shop.id) ?? []), product]);
+  const lists = [...shops.values()];
+  const first = lists.length ? Math.floor(Date.now() / 3_600_000) % lists.length : 0;
+  const turns = [...lists.slice(first), ...lists.slice(0, first)];
+  return Array.from({ length: 8 }, (_, round) => turns.flatMap((list) => list.slice(round, round + 1))).flat().slice(0, 8);
+}
 
 export default function Home() {
   const { go, sendToAssistant } = useShared();
@@ -32,12 +41,13 @@ export default function Home() {
   const shops = useLoad(api.shops, "shops");
   const ranges = useLoad(api.priceRanges, "ranges");
 
+  const featured = useMemo(() => featuredFrom(products.data ?? []), [products.data]);
   const categories = useMemo(() => [...new Set(products.data?.map((product) => product.category))], [products.data]);
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const tests = FILTERS.filter((filter) => filters.includes(filter.label));
     return (products.data ?? []).filter((product) => {
-      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name, channelOf(product.sourceUrl)].join(" ").toLowerCase();
+      const text = [product.name, product.category, product.brand, product.condition, conditionLabel(product.condition), product.shop.name, channelOf(product.sourceUrl), product.shop.channel].join(" ").toLowerCase();
       return (
         words.every((word) => text.includes(word)) &&
         tests.every((filter) => filter.test(product)) &&
@@ -100,11 +110,11 @@ export default function Home() {
             </button>
           </form>
           {!isPreview && (
-            <ul className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label={t("home.examples")}>
-              {EXAMPLES.map((example) => (
+            <ul className="no-scrollbar -mx-4 mt-4 flex min-h-11 gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label={t("home.examples")}>
+              {suggestions(products.data).map((example) => (
                 <li key={example} className="shrink-0">
-                  <button type="button" onClick={() => ask(t(example))} className="min-h-11 rounded-full border border-ivory/25 bg-forest/80 px-4 text-sm font-medium whitespace-nowrap transition duration-150 active:scale-[0.97]">
-                    {t(example)}
+                  <button type="button" onClick={() => ask(example)} className="min-h-11 rounded-full border border-ivory/25 bg-forest/80 px-4 text-sm font-medium whitespace-nowrap transition duration-150 active:scale-[0.97]">
+                    {example}
                   </button>
                 </li>
               ))}
@@ -116,6 +126,46 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
         {isPreview && <p className="mb-4 rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">{t("home.preview")}</p>}
+
+        {featured.length > 0 && !active && !category && (
+          <section aria-labelledby="featured" className="mb-6">
+            <h2 id="featured" className="text-xl font-bold">
+              {t("home.featured")}
+            </h2>
+            <p className="text-[13px] text-muted">{t("home.featuredText")}</p>
+            <ul className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6">
+              {featured.map((product) => (
+                <li key={product.id} className="flex w-44 shrink-0 *:w-full sm:w-52">
+                  <ProductCard product={product} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {shops.data && shops.data.length > 1 && !active && !category && (
+          <section aria-labelledby="shops" className="mb-6">
+            <h2 id="shops" className="text-xl font-bold">
+              {t("home.shops", { n: shops.data.length })}
+            </h2>
+            <p className="text-[13px] text-muted">{t("home.shopsText")}</p>
+            <ul className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6">
+              {/* Shops whose channel can be opened come first. */}
+              {[...shops.data].sort((a, b) => Number(Boolean(b.channel)) - Number(Boolean(a.channel))).map((shop) => (
+                <li key={shop.id} className="flex w-60 shrink-0">
+                  <button type="button" onClick={() => go({ name: "shop", id: shop.id })} className="panel flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]">
+                    <ShopMark name={shop.name} />
+                    <span className="min-w-0 flex-1">
+                      <ShopName shop={shop} className="font-semibold" />
+                      {shop.channel && <Channel name={shop.channel} />}
+                      <span className="block text-[13px] text-muted">{t("shop.count", { n: shop.productCount })}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="listings">
           <div className="flex items-center justify-between gap-3">
