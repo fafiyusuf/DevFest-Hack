@@ -518,5 +518,7 @@
   "home.shopsText": "ኣቕሑኡን ቻነሉን ንምርኣይ ነቲ ድኳን ጠውቕዎ።",
   "shop.count": "ኣቕሑ፦ {n}",
   "shop.seeAll": "እዚ ድኳን ዝሸጦ ኩሉ ርኣዩ",
-  "shop.none": "እዚ ድኳን ሕጂ ዝዘርዘሮ ኣቕሓ የብሉን።"
+  "shop.none": "እዚ ድኳን ሕጂ ዝዘርዘሮ ኣቕሓ የብሉን።",
+  "sell.addBot": "ነቲ ቦት ናብ ቻነለይ ወስኽ",
+  "sell.addBotByHand": "ወይ ኣብ ቻነልኩም Administrators፣ ብድሕሪኡ Add Admin ክፈቱ እሞ ምሉእ ስሙ {bot} ጽሓፉ። ክሳብ እትጽሕፍዎ ኣብቲ ዝርዝር ኣይርአን።"
 }

@@ -518,5 +518,7 @@
   "home.shopsText": "ዕቃዎቹንና ቻናሉን ለማየት ሱቁን ይንኩ።",
   "shop.count": "ዕቃዎች፦ {n}",
   "shop.seeAll": "ይህ ሱቅ የሚሸጠውን ሁሉ ይመልከቱ",
-  "shop.none": "ይህ ሱቅ አሁን የዘረዘረው ዕቃ የለም።"
+  "shop.none": "ይህ ሱቅ አሁን የዘረዘረው ዕቃ የለም።",
+  "sell.addBot": "ቦቱን ወደ ቻናሌ ጨምር",
+  "sell.addBotByHand": "ወይም በቻናልዎ ውስጥ አስተዳዳሪዎች (Administrators)፣ ከዚያ Add Admin ይክፈቱና ሙሉ ስሙን {bot} ይጻፉ። እስኪጽፉት ድረስ በዝርዝሩ ላይ አይታይም።"
 }

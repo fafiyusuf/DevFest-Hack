@@ -518,5 +518,7 @@
   "home.shopsText": "Taabo dukaan si aad u aragto alaabtiisa iyo kanaalkiisa.",
   "shop.count": "Alaab: {n}",
   "shop.seeAll": "Eeg wax kasta oo dukaankani iibiyo",
-  "shop.none": "Dukaankani hadda alaab ma soo bandhigin."
+  "shop.none": "Dukaankani hadda alaab ma soo bandhigin.",
+  "sell.addBot": "Ku dar bot-ka kanaalkayga",
+  "sell.addBotByHand": "Ama kanaalkaaga ka fur Administrators, kadib Add Admin, oo qor magaca buuxa {bot}. Liiska kama muuqanayo ilaa aad qorto."
 }

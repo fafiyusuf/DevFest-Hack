@@ -7,7 +7,7 @@ import { useLoad } from "../../../shared/useLoad";
 import { merchant, type Account, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
 import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, Sheet, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
-import { askToMessage, openPage, shareLink } from "../telegram";
+import { askToMessage, openPage, openPost, shareLink } from "../telegram";
 import ShopOpening, { loadRibbon } from "./ShopOpening";
 
 type Open = Extract<Merchant, { role: string }>;
@@ -592,7 +592,18 @@ function Channel({ me, products, onChange }: { me: Open; products: SellerProduct
         {owner ? (
           <>
             <ol className="list-decimal space-y-2 pl-5">
-              <li>{t("sell.channelStep1", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}</li>
+              <li>
+                {t("sell.channelStep1", { bot: me.botUsername ? `@${me.botUsername}` : "Gebeya Mini App" })}
+                {me.botUsername && (
+                  <>
+                    {/* Telegram's list of possible administrators shows only subscribers, so sellers could not find the bot. */}
+                    <button type="button" onClick={() => openPost(`https://t.me/${me.botUsername}?startchannel&admin=manage_chat`)} className="btn-secondary mt-2 w-full">
+                      <Plus size={18} className="shrink-0" /> {t("sell.addBot")}
+                    </button>
+                    <span className="mt-2 block text-[13px] text-muted">{t("sell.addBotByHand", { bot: `@${me.botUsername}` })}</span>
+                  </>
+                )}
+              </li>
               <li>{t("sell.channelStep2")}</li>
             </ol>
             <Labelled label={t("sell.channelField")}>

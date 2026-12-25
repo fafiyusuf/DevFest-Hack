@@ -518,5 +518,7 @@
   "home.shopsText": "Tap a shop to see its items and its channel.",
   "shop.count": "Items: {n}",
   "shop.seeAll": "See everything this shop sells",
-  "shop.none": "This shop has nothing listed right now."
+  "shop.none": "This shop has nothing listed right now.",
+  "sell.addBot": "Add the bot to my channel",
+  "sell.addBotByHand": "Or in your channel, open Administrators, Add Admin, and type the full name {bot}. It is not in the list until you type it."
 }

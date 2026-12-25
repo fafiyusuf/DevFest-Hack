@@ -518,5 +518,7 @@
   "home.shopsText": "Meeshaalee fi chaanaalii isaa arguuf suuqii tuqi.",
   "shop.count": "Meeshaalee: {n}",
   "shop.seeAll": "Waan suuqiin kun gurguru hunda ilaali",
-  "shop.none": "Suuqiin kun yeroo ammaa meeshaa hin tarreessine."
+  "shop.none": "Suuqiin kun yeroo ammaa meeshaa hin tarreessine.",
+  "sell.addBot": "Bot chaanaalii kootti dabali",
+  "sell.addBotByHand": "Yookaan chaanaalii kee keessatti Administrators, sana booda Add Admin bani, maqaa guutuu {bot} barreessi. Hanga barreessitutti tarree irratti hin mul'atu."
 }
