@@ -8,10 +8,9 @@ import ProductCard from "../components/ProductCard";
 import PriceRangeBar from "../components/PriceRangeBar";
 import { CardSkeletons, Empty, ErrorNote, SampleTag, Sheet } from "../components/ui";
 import { useShared } from "../nav";
+import { suggestions } from "../suggestions";
 import { displayName } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
-
-const EXAMPLES: TextKey[] = ["home.example1", "home.example2", "home.example3"];
 
 const FILTERS: { label: TextKey; test: (product: Product) => boolean }[] = [
   { label: "filter.inStock", test: (product) => product.available === true },
@@ -111,11 +110,11 @@ export default function Home() {
             </button>
           </form>
           {!isPreview && (
-            <ul className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label={t("home.examples")}>
-              {EXAMPLES.map((example) => (
+            <ul className="no-scrollbar -mx-4 mt-4 flex min-h-11 gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label={t("home.examples")}>
+              {suggestions(products.data).map((example) => (
                 <li key={example} className="shrink-0">
-                  <button type="button" onClick={() => ask(t(example))} className="min-h-11 rounded-full border border-ivory/25 bg-forest/80 px-4 text-sm font-medium whitespace-nowrap transition duration-150 active:scale-[0.97]">
-                    {t(example)}
+                  <button type="button" onClick={() => ask(example)} className="min-h-11 rounded-full border border-ivory/25 bg-forest/80 px-4 text-sm font-medium whitespace-nowrap transition duration-150 active:scale-[0.97]">
+                    {example}
                   </button>
                 </li>
               ))}

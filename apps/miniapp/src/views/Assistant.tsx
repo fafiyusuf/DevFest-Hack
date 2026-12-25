@@ -1,15 +1,15 @@
 import { ArrowUp, ArrowUpRight, Plus, Scale, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { conditionLabel, etb, shortSpecs, timeAgo } from "../../../shared/format";
-import { t, type TextKey } from "../../../shared/i18n";
+import { t } from "../../../shared/i18n";
 import { useLoad } from "../../../shared/useLoad";
 import { api, type Recommendation } from "../api";
 import { CompareToggle } from "../components/ProductCard";
 import { Availability, ChannelTag, ErrorNote, ProductImage, SampleTag, MarketNote, ShopName } from "../components/ui";
 import { MAX_COMPARED, useShared } from "../nav";
+import { suggestions } from "../suggestions";
 import { refresh } from "../searches";
 
-const EXAMPLES: TextKey[] = ["home.example1", "home.example2", "home.example3"];
 
 /** The best match gets the large picture. The rest stay short, so they are easy to scan. */
 function Pick({ item, best }: { item: Recommendation; best: boolean }) {
@@ -113,10 +113,10 @@ export default function Assistant() {
             <h2 className="mt-4 text-[26px] leading-tight font-bold tracking-tight text-balance">{t("assistant.empty")}</h2>
             <p className="mt-1.5 text-[15px] text-pretty text-muted">{t("assistant.emptyText")}</p>
             <ul className="mt-5 space-y-2" aria-label={t("home.examples")}>
-              {EXAMPLES.map((example) => (
+              {suggestions(listings.data).map((example) => (
                 <li key={example}>
-                  <button type="button" onClick={() => sendToAssistant(t(example))} className="panel flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left font-medium transition-transform duration-150 active:scale-[0.98]">
-                    {t(example)} <ArrowUpRight size={18} className="shrink-0 text-forest" />
+                  <button type="button" onClick={() => sendToAssistant(example)} className="panel flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left font-medium transition-transform duration-150 active:scale-[0.98]">
+                    {example} <ArrowUpRight size={18} className="shrink-0 text-forest" />
                   </button>
                 </li>
               ))}

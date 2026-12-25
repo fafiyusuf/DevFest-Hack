@@ -63,7 +63,7 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | 8 | Write access, BackButton, MainButton, haptics, safe areas | Not verified | `apps/miniapp/src/telegram.ts`. Needs a phone |
 | 8 | Telegram theme colours | Partial | Fixed brand colours. No dark theme |
 | 8 | Android Telegram and Hulugram | Not verified | Needs a phone |
-| 9 | Search box, language toggle, 3 examples, card contents | Done | Browser |
+| 9 | Search box, language toggle, up to 3 example questions built from listings in stock, card contents | Done | Browser |
 | 9 | Useful result in about 5 s | Partial | Five live searches took 5.5 to 13.9 s from this laptop. A paid key and a nearby server should help; measure after deploying |
 | 9 | At most one follow-up question | Not verified | Left to the prompt, not measured |
 | 9 | Activity keeps searches, messages and requests | Done | Browser: still there after a refresh. Searches are kept on the device, so they do not follow the shopper to another phone |
