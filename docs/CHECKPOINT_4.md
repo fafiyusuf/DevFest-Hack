@@ -16,7 +16,7 @@ Gebeya is a Telegram Mini App where buyers describe what they need in Amharic or
 
 **What works now?**
 
-The public Mini App, bot, seller dashboard, and API are online; a live AI search returned a recommendation today. Seller signup and channel connection are deployed, and the app serves 16 listings across two shops after the seeded samples were removed. Seller confirmation of those listings and the full two-phone journey are still being checked.
+The public Mini App, bot, seller dashboard, and API are online; a live AI search returned a recommendation today. Seller signup and channel connection are deployed, and 16 seller-confirmed listings across two shops are live after the seeded samples were removed. The full two-phone journey is still being checked.
 
 **Latest commit or public repository**
 
@@ -32,7 +32,7 @@ Complete and record one full search → request → owner reply on two real phon
 
 **Blocker for a mentor**
 
-Introductions to 2–3 willing Telegram shops with current listings, plus a native Amharic speaker to review the interface.
+An introduction to one more Telegram shop with current listings, plus a native Amharic speaker to review the interface.
 
 **One AI example (optional)**
 
