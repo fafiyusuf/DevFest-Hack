@@ -966,6 +966,28 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/seller/imports": {
+      get: {
+        tags: ["Seller Products"],
+        summary: "List drafts made from channel posts",
+        security: sellerAuth,
+        responses: { 200: okJson("The connected channel and the open drafts", { type: "object" }), 401: err("Authentication required") },
+      },
+      post: {
+        tags: ["Seller Products"],
+        summary: "Import one page of a public Telegram channel as drafts",
+        description: "Reads t.me/s/<channel>. Posts are keyed by channel and post number, so importing again adds only new or edited ones. Pass `next` from the answer as `before` for older posts.",
+        security: sellerAuth,
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["username"], properties: { username: { type: "string", example: "@myshop" }, before: { type: "integer" } } } } } },
+        responses: {
+          200: okJson("Counts of posts seen, added, already known, not products and not read", { type: "object" }),
+          401: err("Authentication required"),
+          404: err("No public channel with this name"),
+          422: err("The channel belongs to another shop"),
+          503: err("Telegram cannot be reached"),
+        },
+      },
+    },
     "/api/seller/products/{id}/confirm": {
       post: {
         tags: ["Seller Dashboard"],

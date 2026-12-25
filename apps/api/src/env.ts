@@ -31,6 +31,7 @@ export const env = {
   telegramPolling: flag(process.env.TELEGRAM_POLLING),
   // The Mini App on Vercel calls this API from its own address. CORS_ORIGINS replaces this list.
   corsOrigins: (process.env.CORS_ORIGINS || "https://dev-fest-hack.vercel.app").split(",").map((origin) => origin.trim()).filter(Boolean),
+  demoChannels: list(process.env.DEMO_CHANNELS || "testing123454567890").map((name) => name.replace(/^@/, "").toLowerCase()),
   // Lets a plain browser act as a shopper without Telegram. Never honoured in production.
   demoShopper: flag(process.env.DEMO_SHOPPER) && !isProduction,
 };

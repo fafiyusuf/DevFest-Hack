@@ -524,5 +524,21 @@
   "sell.connectWhy": "Your posts become listings, and buyers see your channel under every item.",
   "sell.older": "Add your older posts",
   "sell.olderText": "Telegram does not show the bot posts from before it joined. In your channel, select the older product posts and forward them to {bot}. They then wait here for you to check.",
-  "sell.openChannel": "Open my channel"
+  "sell.openChannel": "Open my channel",
+  "s.imp.title": "Import from Telegram",
+  "s.imp.text": "Turn the posts in your public channel into listings. Nothing is published until you confirm it.",
+  "s.imp.start": "Import posts",
+  "s.imp.reading": "Reading posts…",
+  "s.imp.own": "Import only your own channel. Phone numbers are removed. Importing again adds only new posts.",
+  "s.imp.result": "{seen} posts read. New drafts: {added}. Already here: {already}. Not products: {other}.",
+  "s.imp.failed": "The AI was busy, so {n} posts were not read. Import again in a minute to add them.",
+  "s.imp.drafts": "Drafts to check: {n}",
+  "s.imp.confirmAll": "Confirm all complete ones: {n}",
+  "s.imp.none": "Enter your channel's name above and import its posts.",
+  "s.imp.post": "The post",
+  "s.imp.missingFields": "The post does not say: {fields}",
+  "s.imp.edit": "Edit",
+  "s.imp.fill": "Fill in and confirm",
+  "s.imp.missing": "No public channel with this name was found. Private channels cannot be imported.",
+  "s.imp.taken": "This channel belongs to another shop."
 }

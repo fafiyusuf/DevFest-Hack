@@ -24,7 +24,7 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | Simpler Mini App design: one AI search box, filters in a sheet, large best match, short seller sign-up | Partial | Browser at 360 px in all five languages, with stand-in seller and AI data. Not tried on a phone |
 | Edit, "still correct", stock "ask seller to confirm" | Done | Tests, browser |
 | Share link to a product | Not verified | `/start p_…` in `src/telegram/bot.ts`. Needs the live bot |
-| Connect a public channel, import new and edited posts for review | Partial | `src/telegram/channel.ts`, `src/routes/merchant.ts`, tests with simulated Telegram, review screen in the browser. Never run on a real channel |
+| Connect a public channel, import new and edited posts for review | Partial | `src/telegram/channel.ts`, `src/routes/merchant.ts`, tests with simulated Telegram, review screen in the browser. Import by channel name was run on a real demo channel, see below |
 | Stricter price check: 2 shops, 45 days, no sample mixing, typing errors out | Done | `src/insights.ts`, tests |
 | Price history, public page scraping, payments, billing | Missing | Left out on purpose until the live demo works |
 
@@ -117,6 +117,7 @@ Tests 6 and 7 have not been run live in Amharic yet. Live agent runs used `gemin
 
 - The product is now called **Gebeya Mini App** in the apps, the bot texts, the assistant and the docs. The bot's username stays @GebeyaaAI_bot.
 - Connecting a channel is its own step right after a shop opens, with a button that adds the bot, and is not asked again once connected. Older posts come in when the owner forwards them to the bot: Telegram does not show a bot what was posted before it joined. Only posts from the shop's own connected channel, sent by its owner, are accepted. Checked with tests, and in five languages at 360 px with simulated replies; not yet with a real channel in Telegram.
+- **Import from Telegram** in the dashboard reads a public channel's preview page and makes drafts to confirm. Run for real on 25 December 2026 against the demo channel `testing123454567890` (19 posts, made-up products): 15 drafts, 2 non-products skipped, 1 repost and 1 known post left out, 0 new drafts on a second import. The channel then became a demo abaya store: 11 posts with photos in English, Amharic and Afaan Oromo, all 11 imported, confirmed and found by the assistant (local database). The server does not check who owns a channel that is not connected through the bot; it only refuses one that another shop already uses.
 - Every item names its shop and the shop's connected Telegram channel, or the post it came from: on cards, the product page, comparisons, the price list and in the assistant's answers. Each shop has its own page, and the home page has a row of shops. A shop without a channel shows none. Checked with tests, in five languages at 360 px with simulated replies, and with the live model on local data; not yet with a real channel.
 - Opening a shop asks for an email and password for the seller dashboard. Existing shops set them under Sell, Settings.
 - The Sell tab has a button that opens the dashboard already signed in. Both apps use the same shop data and refresh about every ten seconds.

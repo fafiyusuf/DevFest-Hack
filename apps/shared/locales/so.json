@@ -524,5 +524,21 @@
   "sell.connectWhy": "Qoraalladaadu waxay noqdaan alaab liis ah, iibsadayaashuna waxay kanaalkaaga ku arkaan alaab kasta hoosteeda.",
   "sell.older": "Ku dar qoraalladaadii hore",
   "sell.olderText": "Telegram ma tuso bot-ka qoraalladii la dhigay ka hor intuusan ku biirin. Kanaalkaaga ka dooro qoraalladii hore ee alaabta oo u gudbi (Forward) {bot}. Kadib halkan ayay kugu sugayaan si aad u hubiso.",
-  "sell.openChannel": "Fur kanaalkayga"
+  "sell.openChannel": "Fur kanaalkayga",
+  "s.imp.title": "Ka soo geli Telegram",
+  "s.imp.text": "Qoraallada kanaalkaaga dadweynaha u beddel alaab liis ah. Waxba lama daabaco ilaa aad xaqiijiso.",
+  "s.imp.start": "Soo geli qoraallada",
+  "s.imp.reading": "Qoraallada waa la akhrinayaa…",
+  "s.imp.own": "Soo geli kanaalkaaga oo keliya. Lambarrada telefoonka waa laga saaraa. Mar kale soo gelintu waxay ku dartaa qoraallada cusub oo keliya.",
+  "s.imp.result": "{seen} qoraal ayaa la akhriyay. Qabyo cusub: {added}. Hore u jiray: {already}. Aan alaab ahayn: {other}.",
+  "s.imp.failed": "AI-gu wuu mashquulsanaa, markaa {n} qoraal lama akhrin. Daqiiqad ka dib mar kale soo geli.",
+  "s.imp.drafts": "Qabyo sugaya hubinta: {n}",
+  "s.imp.confirmAll": "Xaqiiji dhammaan kuwa dhammaystiran: {n}",
+  "s.imp.none": "Kor ku qor magaca kanaalkaaga oo soo geli qoraalladiisa.",
+  "s.imp.post": "Qoraalka",
+  "s.imp.missingFields": "Qoraalku ma sheegin: {fields}",
+  "s.imp.edit": "Wax ka beddel",
+  "s.imp.fill": "Buuxi oo xaqiiji",
+  "s.imp.missing": "Kanaal dadweyne oo magacan leh lama helin. Kanaallada gaarka ah lama soo gelin karo.",
+  "s.imp.taken": "Kanaalkani wuxuu leeyahay dukaan kale."
 }

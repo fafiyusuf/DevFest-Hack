@@ -98,3 +98,28 @@ export type SellerThread = {
   messages: Message[];
   escalations: Escalation[];
 };
+
+/** A channel post waiting for the seller. A field the post does not state is null. */
+export type ImportCandidate = {
+  id: string;
+  text: string;
+  fields: Partial<Omit<ProductInput, "specs"> & { cpu: string | null; ramGb: number | null; storageGb: number | null; moreSpecs: { name: string; value: string }[] }> & { isProduct?: boolean };
+  status: "review" | "changed";
+  sourceUrl: string;
+  productId: string | null;
+  observedAt: string;
+  hasPhoto: boolean;
+  /** From the channel's public page. It expires after a while. */
+  photoUrl?: string | null;
+  /** From a channel with made-up products. */
+  demo?: boolean;
+  alreadyListed: { id: string; name: string; priceEtb: number } | null;
+};
+
+/** Specifications as a listing stores them. */
+export const specsOf = ({ cpu, ramGb, storageGb, moreSpecs }: ImportCandidate["fields"]): Specs => ({
+  ...(cpu ? { cpu } : {}),
+  ...(ramGb ? { ramGb } : {}),
+  ...(storageGb ? { storageGb } : {}),
+  ...Object.fromEntries((moreSpecs ?? []).map(({ name, value }) => [name.trim().slice(0, 40), value.trim().slice(0, 120)])),
+});

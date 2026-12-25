@@ -524,5 +524,21 @@
   "sell.connectWhy": "Ergaawwan keessan gara tarree oomishaatti jijjiiramu, bitattoonnis oomisha hunda jalatti chaanaalii keessan argu.",
   "sell.older": "Ergaawwan keessan durii dabalaa",
   "sell.olderText": "Telegram ergaawwan botiin osoo hin seenin dura maxxanfaman botitti hin agarsiisu. Chaanaalii keessan keessatti ergaawwan oomishaa durii filadhaatii gara {bot} dabarsaa (Forward). Achiis akka isin mirkaneessitan as turu.",
-  "sell.openChannel": "Chaanaalii koo bani"
+  "sell.openChannel": "Chaanaalii koo bani",
+  "s.imp.title": "Telegram irraa galchi",
+  "s.imp.text": "Ergaawwan chaanaalii keessan kan ummataa gara tarree oomishaatti jijjiiraa. Hanga isin mirkaneessitanitti homtuu hin maxxanfamu.",
+  "s.imp.start": "Ergaawwan galchi",
+  "s.imp.reading": "Ergaawwan dubbisaa jira…",
+  "s.imp.own": "Chaanaalii keessan qofa galchaa. Lakkoofsi bilbilaa ni haqama. Irra deebiin galchuun ergaawwan haaraa qofa dabala.",
+  "s.imp.result": "Ergaawwan {seen} dubbifaman. Wixinee haaraa: {added}. Duraan kan jiran: {already}. Oomisha kan hin taane: {other}.",
+  "s.imp.failed": "AI hojiin itti baay'ateera, kanaaf ergaawwan {n} hin dubbifamne. Daqiiqaa tokko booda irra deebi'aa galchaa.",
+  "s.imp.drafts": "Wixineewwan mirkaneeffaman: {n}",
+  "s.imp.confirmAll": "Kan guutuu ta'an hunda mirkaneessi: {n}",
+  "s.imp.none": "Maqaa chaanaalii keessanii olitti galchaatii ergaawwan isaa galchaa.",
+  "s.imp.post": "Ergaa",
+  "s.imp.missingFields": "Ergaan kun hin ibsine: {fields}",
+  "s.imp.edit": "Gulaali",
+  "s.imp.fill": "Guutaatii mirkaneessaa",
+  "s.imp.missing": "Chaanaaliin ummataa maqaa kanaan hin argamne. Chaanaaliin dhuunfaa galchuun hin danda'amu.",
+  "s.imp.taken": "Chaanaaliin kun kan suuqii biraati."
 }

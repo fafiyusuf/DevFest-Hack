@@ -2,7 +2,7 @@ import { Camera } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { conditionLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
-import type { ProductInput, Specs } from "../../../shared/types";
+import { specsOf, type ProductInput, type Specs } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type ImportCandidate, type SellerProduct } from "../api";
 import { ErrorNote, ProductImage, TopBar } from "../components/ui";
@@ -12,9 +12,9 @@ import { Labelled, useAction } from "./Sell";
 
 /** What the post says replaces what is listed. What it does not say stays as it was, or empty. */
 function startValues(product?: SellerProduct, post?: ImportCandidate) {
-  const { cpu, ramGb, storageGb, isProduct: _isProduct, ...stated } = post?.fields ?? {};
+  const { cpu: _cpu, ramGb: _ramGb, storageGb: _storageGb, moreSpecs: _more, isProduct: _isProduct, ...stated } = post?.fields ?? {};
   const fromPost = Object.fromEntries(Object.entries(stated).filter(([, value]) => value !== null)) as Partial<ProductInput>;
-  const specs: Specs = { ...product?.specs, ...(cpu ? { cpu } : {}), ...(ramGb ? { ramGb } : {}), ...(storageGb ? { storageGb } : {}) };
+  const specs: Specs = { ...product?.specs, ...specsOf(post?.fields ?? {}) };
   return { ...product, ...fromPost, specs };
 }
 

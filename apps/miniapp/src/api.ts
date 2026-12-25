@@ -1,5 +1,5 @@
 import { demoProducts } from "../../demo-products";
-import type { Message, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread, ThreadProduct, ThreadStatus } from "../../shared/types";
+import type { ImportCandidate, Message, OrderStatus, Product as BaseProduct, ProductInput, SellerOrder, SellerShop, SellerThread, ThreadProduct, ThreadStatus } from "../../shared/types";
 import { chosenLanguage, t, type Language, type TextKey } from "../../shared/i18n";
 import { initData } from "./telegram";
 
@@ -77,18 +77,7 @@ export type Merchant =
     };
 export type Account = { email: string; password: string };
 export type NewShop = Pick<SellerShop, "name" | "location" | "phone" | "openingHours" | "deliveryPolicy" | "paymentPolicy" | "returnPolicy" | "ownerLanguage"> & { account: Account };
-/** A channel post waiting for the seller. A field the post does not state is null. */
-export type ImportCandidate = {
-  id: string;
-  text: string;
-  fields: Partial<Omit<ProductInput, "specs"> & { cpu: string | null; ramGb: number | null; storageGb: number | null }> & { isProduct?: boolean };
-  status: "review" | "changed";
-  sourceUrl: string;
-  productId: string | null;
-  observedAt: string;
-  hasPhoto: boolean;
-  alreadyListed: { id: string; name: string; priceEtb: number } | null;
-};
+export type { ImportCandidate };
 export type Explanation = { summary: string; specs: { label: string; meaning: string }[] };
 export type Comparison = { summary: string; bestFor: { productId: string; text: string }[] };
 

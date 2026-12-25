@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { indexProduct } from "./ai/indexing.js";
 import { prisma } from "./db.js";
+import { env } from "./env.js";
 
 export const optionalText = (max: number) =>
   z
@@ -49,13 +50,16 @@ export const sellerProduct = {
   sourceUrl: true,
 } as const;
 
+/** Channels filled with made-up posts for the demo. What comes from them is always labelled as sample data. */
+export const isDemoSource = (sourceUrl: string | null | undefined) => env.demoChannels.includes(sourceUrl?.match(/^https:\/\/t\.me\/(\w+)\//)?.[1].toLowerCase() ?? "");
+
 // Every product write goes through these two, so none can skip indexing. The embedding is made
 // before the response is sent: a saved product is searchable at once.
 
 export async function createProduct(shopId: string, data: ProductInput & { imageUrl?: string; imagePublicId?: string; origin?: "manual" | "photo" | "channel"; sourceUrl?: string }) {
   const { isSample } = await prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { isSample: true } });
   // A sample shop only has sample listings, whoever adds them.
-  const { id } = await prisma.product.create({ data: { ...data, isSample, shopId }, select: { id: true } });
+  const { id } = await prisma.product.create({ data: { ...data, isSample: isSample || isDemoSource(data.sourceUrl), shopId }, select: { id: true } });
   await indexProduct(id);
   return prisma.product.findUniqueOrThrow({ where: { id }, select: sellerProduct });
 }

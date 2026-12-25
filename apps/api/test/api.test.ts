@@ -8,8 +8,10 @@ import { createApp } from "../src/app.js";
 import { decide } from "../src/bargain.js";
 import { prisma } from "../src/db.js";
 import { hashPassword } from "../src/identity.js";
+import { retry } from "../src/ai/indexing.js";
 import { search } from "../src/ai/voyage.js";
 import { telegram, type SendOptions } from "../src/telegram/client.js";
+import { parsePage, web } from "../src/telegram/publicPage.js";
 
 if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a throwaway database to run the API tests");
 
@@ -520,6 +522,19 @@ describe("search index", () => {
   const input = { name: "Zenbook 14", category: "Laptop", brand: "ASUS", model: "Zenbook 14", priceEtb: 58000, condition: "new", available: true, description: null, specs: { ramGb: 16 } };
   const vector = Array.from({ length: 1024 }, (_, index) => (index === 0 ? 1 : 0));
 
+  it("embeds what went over the limit later, all in one request", async () => {
+    const embed = vi.fn(async (texts: string[]) => (texts.length < 2 ? Promise.reject(new Error("429")) : texts.map(() => vector)));
+    search.models = { embed, rerank: async () => [] };
+    retry.delayMs = 150;
+    const saved = await Promise.all(["Zenbook A", "Zenbook B"].map(async (name) => (await call("/seller/products", { cookie: sellerA, body: { ...input, name } })).body));
+    retry.delayMs = 25_000;
+    expect(saved.map((product) => product.embeddingStatus)).toEqual(["failed", "failed"]);
+    const ids = { id: { in: saved.map((product) => product.id) } };
+    await vi.waitFor(async () => expect(await prisma.product.count({ where: { ...ids, embeddingStatus: "ready" } })).toBe(2), { timeout: 3000 });
+    expect(embed.mock.calls.filter(([texts]) => texts.length > 1)).toHaveLength(1);
+    await prisma.product.deleteMany({ where: ids });
+  });
+
   it("embeds on save, skips price changes, and re-embeds changed text", async () => {
     const embed = vi.fn(async (texts: string[]) => texts.map(() => vector));
     search.models = { embed, rerank: async (_query, documents) => documents.map((text) => (text.includes("Zenbook") ? 0.9 : 0.1)) };
@@ -800,6 +815,84 @@ describe("selling from Telegram", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(generateJson).not.toHaveBeenCalled();
     await prisma.shop.updateMany({ where: { name: "Sara Computers" }, data: { ownerTelegramId: null } });
+  });
+});
+
+describe("importing from a public channel", () => {
+  const view = Buffer.from('{"c":-777000111,"p":1}').toString("base64url");
+  const html = (channel: string, posts: [number, string, string?][]) =>
+    `<div class="tgme_channel_info_header_title"><span>Test shop</span></div>${posts
+      .map(([id, text, extra = ""]) => `<div class="tgme_widget_message ${extra}" data-post="${channel}/${id}" data-view="${view}"><div class="tgme_widget_message_text js-message_reply_text">A quoted post, 1 birr</div><a class="tgme_widget_message_photo_wrap" style="width:4px;background-image:url('https://cdn4.telesco.pe/file/${id}.jpg')"></a><div class="tgme_widget_message_text js-message_text">${text}</div><time datetime="2026-12-20T10:00:00+00:00"></time></div>`)
+      .join("")}`;
+  const entry = (id: number, extra: object = {}) => ({ id, isProduct: true, name: `Item ${id}`, category: "Phone", brand: null, model: null, priceEtb: null, condition: null, available: null, cpu: null, ramGb: null, storageGb: null, moreSpecs: [], description: null, ...extra });
+  const run = (cookie: string, body: object = { username: "@testing123454567890" }) => call("/seller/imports", { cookie, body });
+  const drafts = async (cookie: string) => (await call("/seller/imports", { cookie })).body.drafts;
+
+  it("reads posts, skips notices and quotes, and finds older pages", () => {
+    const page = parsePage(html("shop_x", [[1, "Channel created", "service_message"], [4, "Phone<br/>10 birr &amp; more"], [7, "Shoes"]]));
+    expect(page).toMatchObject({ channelId: "-100777000111", username: "shop_x", title: "Test shop", next: null });
+    expect(page.posts.map(({ messageId, text }) => [messageId, text])).toEqual([[4, "Phone\n10 birr & more"], [7, "Shoes"]]);
+    expect(parsePage(html("shop_x", [[30, "Phone"], [31, "Shoes"]])).next).toBe(30);
+    expect(parsePage(html("shop_x", [[30, "Phone"]]), 30).next).toBeNull();
+    expect(parsePage(html("shop_x", [[5, "x"]]).replaceAll("cdn4.telesco.pe", "169.254.169.254")).posts[0].photoUrl).toBeNull();
+  });
+
+  it("makes drafts from what posts state, once per post, and lists only what is confirmed", async () => {
+    let posts: [number, string, string?][] = [
+      [10, "Galaxy A15, new, RAM 6GB, 18,500 birr. Call 0911 22 33 44", undefined],
+      [11, "Merry Christmas to our customers"],
+      [12, "ThinkPad, used, 46,000 birr. ተሽጧል"],
+      [13, "Redmi, ask for the price"],
+      [14, "ThinkPad,  used, 46,000 birr. ተሽጧል"],
+    ];
+    web.page = vi.fn(async () => html("testing123454567890", posts));
+    aiAnswers({ posts: [entry(10, { name: "Galaxy A15", priceEtb: 18500, condition: "new", ramGb: 6, storageGb: 128, moreSpecs: [{ name: "Colour", value: "Black" }, { name: "Screen", value: "6.5 inch" }] }), entry(11, { isProduct: false }), entry(12, { name: "ThinkPad", priceEtb: 46000, condition: "used", available: true }), entry(13, { name: "Redmi", priceEtb: 21000, available: true })] });
+    const calls = generateJson.mock.calls.length;
+    expect((await run(sellerA)).body).toMatchObject({ demo: true, seen: 5, added: 3, notProducts: 1, already: 1, failed: 0, next: 10 });
+    expect(JSON.stringify(generateJson.mock.calls.slice(calls))).not.toContain("0911");
+    const list = await drafts(sellerA);
+    const find = (id: number) => list.find((draft: { sourceUrl: string }) => draft.sourceUrl.endsWith(`/${id}`));
+    // What the post does not say is empty, even when the model filled it in.
+    expect(find(10)).toMatchObject({ demo: true, fields: { priceEtb: 18500, ramGb: 6, storageGb: null, moreSpecs: [{ name: "Colour", value: "Black" }] } });
+    expect(find(12).fields.available).toBe(false);
+    expect(find(13).fields).toMatchObject({ priceEtb: null, condition: null, available: null });
+
+    // The same page again: no new drafts, and the AI is not asked.
+    expect((await run(sellerA)).body).toMatchObject({ added: 0, already: 5 });
+    expect(generateJson.mock.calls.length).toBe(calls + 1);
+    expect(await drafts(sellerA)).toHaveLength(3);
+
+    const input = { name: "Galaxy A15", category: "Phone", brand: "Samsung", model: "Galaxy A15", priceEtb: 18500, condition: "new", available: null, description: null, specs: { ramGb: 6 }, usePhoto: false };
+    const confirm = (cookie: string) => call(`/seller/imports/${find(10).id}/publish`, { cookie, body: input });
+    expect((await confirm(sellerB)).status).toBe(404);
+    expect((await Promise.all([confirm(sellerA), confirm(sellerA)])).map((item) => item.status).sort()).toEqual([201, 409]);
+    const [product] = await prisma.product.findMany({ where: { name: "Galaxy A15" } });
+    // The demo channel's items always carry the sample label, in a real shop too.
+    expect(product).toMatchObject({ shopId: shopA, origin: "channel", sourceUrl: "https://t.me/testing123454567890/10", isSample: true });
+
+    // After publishing, only an edited post comes back, as a change to the same listing.
+    posts = posts.map(([id, text]) => [id, id === 10 ? text.replace("18,500", "17,900") : text]);
+    aiAnswers({ posts: [entry(10, { name: "Galaxy A15", priceEtb: 17900, condition: "new" })] });
+    expect((await run(sellerA)).body).toMatchObject({ added: 1, already: 4 });
+    expect((await drafts(sellerA)).find((draft: { productId: string }) => draft.productId === product.id)).toMatchObject({ status: "changed", fields: { priceEtb: 17900 } });
+    expect(await prisma.product.count({ where: { name: "Galaxy A15" } })).toBe(1);
+
+    // Another shop cannot take over a channel that is already in use.
+    expect((await run(sellerB)).status).toBe(422);
+    expect(await drafts(sellerB)).toEqual([]);
+    await prisma.importCandidate.deleteMany({ where: { channelId: "-100777000111" } });
+    await prisma.product.delete({ where: { id: product.id } });
+  });
+
+  it("says when there is no such channel, and keeps unread posts for the next time", async () => {
+    web.page = async () => null;
+    expect((await run(sellerA, { username: "https://t.me/s/private_one" })).status).toBe(404);
+    expect((await run(sellerA, { username: "not a name!" })).status).toBe(400);
+    expect((await call("/seller/imports", { body: { username: "shop_x" } })).status).toBe(401);
+    web.page = async () => html("shop_x", [[2, "Phone, 100 birr"]]);
+    generateJson.mockRejectedValueOnce(new Error("busy")).mockRejectedValueOnce(new Error("busy"));
+    expect((await run(sellerA)).body).toMatchObject({ demo: true, added: 0, failed: 1 });
+    expect(await prisma.importCandidate.count({ where: { channelId: "-100777000111" } })).toBe(0);
   });
 });
 

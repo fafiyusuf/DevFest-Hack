@@ -37,6 +37,12 @@ function numbers(text: string): Found[] {
 /** The amounts a text mentions. */
 export const amounts = (text: string) => numbers(text).filter((entry) => !entry.time).map((entry) => entry.value);
 
+/** True when every number in `text` is also in `source`, however small. For facts copied into a listing. */
+export function everyNumberIn(text: string, source: string) {
+  const known = new Set(numbers(source).map((entry) => entry.value));
+  return numbers(text).every((entry) => known.has(entry.value));
+}
+
 /** Returns the numbers in `text` that `source` does not support. Small plain counts are ignored. */
 export function unsupportedNumbers(text: string, source: string, derived: Iterable<number> = []) {
   const known = numbers(source);

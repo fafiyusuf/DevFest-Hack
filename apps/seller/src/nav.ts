@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Me, Shop } from "./api";
 
-export const PAGES = ["overview", "products", "enquiries", "orders", "agent", "analytics", "settings"] as const;
+export const PAGES = ["overview", "products", "import", "enquiries", "orders", "agent", "analytics", "settings"] as const;
 export type Page = (typeof PAGES)[number];
 
 /** Pages are addressed as #orders or #enquiries/<id>, so reload and the back button work. */
