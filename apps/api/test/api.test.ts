@@ -164,6 +164,17 @@ describe("shopping assistant", () => {
     expect(listings.sort()).toEqual([laptop, otherShopLaptop].sort());
   });
 
+  it("finds an item by its name when its shop filed it under a wider category", async () => {
+    const item = { shopId: shopA, brand: null, model: null, condition: "new", available: true, specs: {} };
+    const make = (name: string, category: string) => prisma.product.create({ data: { ...item, name, category, priceEtb: 5900 } });
+    const made = await Promise.all([make("Black abaya", "Clothing"), make("White dress", "Abaya"), make("Red scarf", "Clothing")]);
+    aiAnswers({ ...needs, category: "Abaya", queryEnglish: "black abaya" }, { reply: "Here.", recommendations: [], followUps: [] });
+    await call("/assistant", { body: { message: "black abaya" } });
+    const listings = JSON.parse(generateJson.mock.calls[1][0].input).listings.map((listing: { id: string }) => listing.id);
+    expect(listings.sort()).toEqual([made[0].id, made[1].id].sort());
+    await prisma.product.deleteMany({ where: { id: { in: made.map((product) => product.id) } } });
+  });
+
   it("chats without searching, and answers about shown products from those alone", async () => {
     aiAnswers({ ...needs, intent: "chat", language: "en" }, { reply: "Hello! What do you need?", recommendations: [], followUps: [] });
     expect((await call("/assistant", { body: { message: "hi" } })).body).toMatchObject({ mode: "ai", reply: "Hello! What do you need?", recommendations: [] });
@@ -808,6 +819,40 @@ describe("selling from Telegram", () => {
     expect((await prisma.product.findFirstOrThrow({ where: { name: "HP Omen 16" } })).priceEtb).toBe(95000);
     await call(`/merchant/imports/${omen.id}/publish`, { as: sara, body: { ...product, name: "HP Omen 16", priceEtb: 90000, usePhoto: false } });
     expect(await prisma.product.findMany({ where: { name: "HP Omen 16" } })).toMatchObject([{ priceEtb: 90000 }]);
+  });
+
+  it("disconnects a channel from either app, keeps published products, and lets the posts come back", async () => {
+    const { shopId } = await prisma.shopMember.findUniqueOrThrow({ where: { telegramUserId: "700" } });
+    const seller = await prisma.seller.findFirstOrThrow({ where: { shopId } });
+    await prisma.sellerSession.deleteMany({ where: { sellerId: seller.id } });
+    const token = (await call("/merchant/dashboard-link", { as: sara, method: "POST" })).body.url.split("#login/")[1];
+    const cookie = (await call("/seller/login-link", { body: { token } })).headers.get("set-cookie")!.split(";")[0];
+    const connect = () => call("/merchant/channel", { as: sara, body: { username: "sara_shop" } });
+    const waiting = async () => (await call("/seller/imports", { cookie })).body.drafts.length;
+    aiAnswers(...Array.from({ length: 4 }, () => ({ ...read, name: "HP Victus" })));
+
+    for (const leave of [() => call("/merchant/channel", { as: sara, method: "DELETE" }), () => call("/seller/channel", { cookie, method: "DELETE" })]) {
+      await prisma.importCandidate.deleteMany({ where: { shopId, productId: null } });
+      expect((await connect()).status).toBe(201);
+      await post(50, "HP Victus, used, 95k birr");
+      await vi.waitFor(async () => expect(await waiting()).toBe(1));
+      expect((await leave()).status).toBe(204);
+      expect(await waiting()).toBe(0);
+      expect((await call("/merchant/me", { as: sara })).body).toMatchObject({ channel: null, imports: 0 });
+      // The bot may still be in the channel. Its posts no longer count.
+      await post(51, "HP Victus, used, 95k birr");
+      expect(await prisma.importCandidate.count({ where: { shopId, productId: null } })).toBe(0);
+      expect((await call("/products?q=omen")).body).toMatchObject([{ name: "HP Omen 16", shop: { channel: null } }]);
+      // Nothing is blocked: after connecting again the same post makes a draft again.
+      await connect();
+      await post(50, "HP Victus, used, 95k birr");
+      await vi.waitFor(async () => expect(await waiting()).toBe(1));
+    }
+    expect((await call("/seller/channel", { method: "DELETE" })).status).toBe(401);
+    expect((await call("/merchant/channel", { as: hana, method: "DELETE" })).status).toBe(403);
+    // Shop A's own dashboard cannot reach this shop's channel.
+    expect((await call("/seller/channel", { cookie: sellerA, method: "DELETE" })).status).toBe(204);
+    expect(await prisma.shopChannel.count({ where: { shopId } })).toBe(1);
   });
 
   it("ignores channels nobody connected", async () => {

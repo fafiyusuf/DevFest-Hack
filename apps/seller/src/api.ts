@@ -82,6 +82,7 @@ export const api = {
     return call<BaseProduct>(`/products/${id}/image`, "POST", form);
   },
   imports: () => call<{ channel: string | null; drafts: ImportCandidate[] }>("/imports"),
+  disconnectChannel: () => call<void>("/channel", "DELETE"),
   /** One page of posts. `before` continues with older ones. */
   importChannel: (username: string, before?: number) => call<ImportResult>("/imports", "POST", { username, before }),
   publishImport: (id: string, input: ProductInput) => call<BaseProduct>(`/imports/${id}/publish`, "POST", { ...input, usePhoto: true }),

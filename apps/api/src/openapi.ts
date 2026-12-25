@@ -759,7 +759,7 @@ export const openApiSpec = {
       },
       delete: {
         tags: ["Merchant"],
-        summary: "Disconnect channel and dismiss open drafts (owner only)",
+        summary: "Disconnect the channel and remove its unpublished drafts (owner only)",
         security: sellerAuth,
         responses: {
           204: { description: "Disconnected" },
@@ -986,6 +986,14 @@ export const openApiSpec = {
           422: err("The channel belongs to another shop"),
           503: err("Telegram cannot be reached"),
         },
+      },
+    },
+    "/api/seller/channel": {
+      delete: {
+        tags: ["Seller Products"],
+        summary: "Disconnect the channel and remove its unpublished drafts (owner only)",
+        security: sellerAuth,
+        responses: { 204: { description: "Disconnected" }, 401: err("Authentication required"), 403: err("Owner role required") },
       },
     },
     "/api/seller/products/{id}/confirm": {

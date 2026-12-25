@@ -10,7 +10,7 @@ import { accountInput, hashPassword, isTaken, isTelegramOnly, requireOwner, requ
 import { createLinkToken } from "../links.js";
 import { writeLimit } from "../limits.js";
 import { productInput } from "../products.js";
-import { connectChannel, dismissImport, OPEN_IMPORTS, openImports, publishImport, verifyChannel } from "../telegram/channel.js";
+import { connectChannel, disconnectChannel, dismissImport, OPEN_IMPORTS, openImports, publishImport, verifyChannel } from "../telegram/channel.js";
 import { telegram } from "../telegram/client.js";
 import { channelUsername } from "../telegram/publicPage.js";
 import { shopInput, shopSelect } from "./seller.js";
@@ -78,11 +78,7 @@ export function merchantRoutes() {
   });
 
   router.delete("/channel", requireOwner, async (request, response) => {
-    const { shopId } = request.seller!;
-    await prisma.$transaction([
-      prisma.shopChannel.deleteMany({ where: { shopId } }),
-      prisma.importCandidate.updateMany({ where: { shopId, status: { in: OPEN_IMPORTS } }, data: { status: "dismissed" } }),
-    ]);
+    await disconnectChannel(request.seller!.shopId);
     response.status(204).end();
   });
 
