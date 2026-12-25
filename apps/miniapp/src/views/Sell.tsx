@@ -1,4 +1,4 @@
-import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Sparkles, Store } from "lucide-react";
+import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Sparkles, Store, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { etb, longDate, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
@@ -363,6 +363,7 @@ function Loaded<T>({ from, children }: { from: From<T>; children: (data: T) => R
 function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
   const { go } = useShared();
   const { busy, error, run } = useAction();
+  const [removing, setRemoving] = useState<SellerProduct | null>(null);
   const add = (
     <button type="button" onClick={() => go({ name: "sellProduct" })} className="btn-primary w-full">
       <Plus size={18} /> {t("s.prod.add")}
@@ -386,18 +387,23 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
             <ul className="mt-4 space-y-3">
               {rows.map((product) => (
                 <li key={product.id} className="panel p-3">
-                  <button type="button" onClick={() => go({ name: "sellProduct", product })} className="flex w-full gap-3 text-left">
-                    <ProductImage product={product} className="size-16 shrink-0 rounded-control" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block leading-snug font-semibold">{product.name}</span>
-                      <span className="block font-semibold text-forest">{etb(product.priceEtb)}</span>
-                      {product.minPriceEtb && <span className="block text-[13px] text-muted">{t("s.prod.bargainsTo", { price: etb(product.minPriceEtb) })}</span>}
-                      <span className="flex flex-wrap gap-x-3">
-                        {product.available === null ? <span className="text-[13px] font-medium text-gold">{t("s.stock.unknown")}</span> : <Availability available={product.available} />}
-                        {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
+                  <div className="flex items-start">
+                    <button type="button" onClick={() => go({ name: "sellProduct", product })} className="flex min-w-0 flex-1 gap-3 text-left">
+                      <ProductImage product={product} className="size-16 shrink-0 rounded-control" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block leading-snug font-semibold">{product.name}</span>
+                        <span className="block font-semibold text-forest">{etb(product.priceEtb)}</span>
+                        {product.minPriceEtb && <span className="block text-[13px] text-muted">{t("s.prod.bargainsTo", { price: etb(product.minPriceEtb) })}</span>}
+                        <span className="flex flex-wrap gap-x-3">
+                          {product.available === null ? <span className="text-[13px] font-medium text-gold">{t("s.stock.unknown")}</span> : <Availability available={product.available} />}
+                          {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                    <button type="button" onClick={() => setRemoving(product)} aria-label={t("s.prod.deleteName", { name: product.name })} className="-mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-full text-clay">
+                      <Trash2 size={20} />
+                    </button>
+                  </div>
                   <div className="mt-3 flex gap-2 *:min-w-0 *:flex-1 *:px-2">
                     <button
                       type="button"
@@ -420,6 +426,33 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
                 </li>
               ))}
             </ul>
+            {removing && (
+              <Sheet title={t("s.prod.deleteTitle")} text={removing.name} onClose={() => setRemoving(null)}>
+                <p className="mt-3">{t("s.prod.deleteText")}</p>
+                {error && (
+                  <div className="mt-3">
+                    <ErrorNote message={error} />
+                  </div>
+                )}
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!(await run(() => merchant.deleteProduct(removing.id)))) return;
+                      setRemoving(null);
+                      await from.reload();
+                    }}
+                    className="btn flex-1 bg-clay text-surface"
+                  >
+                    {t("s.prod.delete")}
+                  </button>
+                  <button type="button" onClick={() => setRemoving(null)} className="btn-secondary flex-1">
+                    {t("s.goBack")}
+                  </button>
+                </div>
+              </Sheet>
+            )}
           </>
         )
       }
