@@ -43,16 +43,16 @@ We submit under **Challenge 01** only. The seller agent and the price check supp
 | 2 P1 | Agent activity trace | Done | `apps/seller/src/views/Trace.tsx`, browser |
 | 2 P1 | Snap to list | Not verified | `src/telegram/snap.ts`; test with simulated Telegram and AI. Needs a real photo, bot and Cloudinary |
 | 2 P2 | Demand radar | Done | Overview page, tests; only real logged searches |
-| 2 P2 | Safe negotiation | Missing | Offers go to the owner instead, which is safe |
+| 2 P2 | Safe negotiation | Done | `apps/api/src/bargain.ts`, tests. The seller sets a private lowest price per product. Without one, offers go to the owner |
 | 2 P2 | Voice search | Missing | Proposed cut |
 | 3 | Stack | Done | Kept Express, Vite and Prisma, as section 14 asks. zod checks API inputs and tool arguments |
-| 4 | Data model | Done | `apps/api/prisma/schema.prisma`. No `private_pricing` (negotiation is not built) |
+| 4 | Data model | Done | `apps/api/prisma/schema.prisma`. The private limit is `Product.minPriceEtb` |
 | 5 | Failed embedding: product saves, keyword search finds it, retry | Done | Test "saves the product when embedding fails…", `npm run embed` |
 | 5 | Policies and learned answers | Partial | Learned answers are embedded. Written policies are not: the agent always receives them in full |
 | 5 | SQL filters, fusion, rerank, threshold | Done | Live search. The 0.4 threshold rests on 16 sample laptops; correct matches scored as low as 0.43, so check it on real data |
 | 5 | Retrieval test set of 15 or more | Done | `test/retrieval.json`, 18 queries: English 8/8, Amharic 4/4, Amharic in Latin letters 2/2, Afaan Oromo 3/3, mixed 1/1. Keyword search alone also gets 18/18 on this small catalogue, so this does not yet prove that vectors help |
 | 6 | Loop, 6 steps at most, steps saved, resume | Done | `src/agent/agent.ts`, tests, live agent |
-| 6 | Tools | Done | 8 of 9. `check_offer` belongs to negotiation |
+| 6 | Tools | Done | 9 of 9, with `check_offer` |
 | 6 | Guardrails in code | Done | Tests for prices, stock and takeover |
 | 6 | Save for next time, stock answers expire, prices never saved | Done | Test "never saves a price, and lets stock answers expire" |
 | 6 | Provider failover: Gemini keys, then Groq | Done | `src/ai/failover.ts`, `src/ai/groq.ts`, tests, live with a broken first key. Facts stay checked, but on Groq one Afaan Oromo question was answered in English and the Amharic was clumsy |
@@ -110,7 +110,7 @@ Tests 6 and 7 have not been run live in Amharic yet. Live agent runs used `gemin
 7. Live agent run on `gemini-3.8-flash`, with tests 6 and 7 in Amharic and English.
 8. Snap to list with a real photo.
 
-**P2, only if all of that is finished:** safe negotiation, Telegram dark theme.
+**P2, only if all of that is finished:** Telegram dark theme.
 **Cut:** voice search.
 
 ## Latest change, 25 Dec
@@ -119,6 +119,13 @@ Tests 6 and 7 have not been run live in Amharic yet. Live agent runs used `gemin
 - Opening a shop has an optional Telegram channel field. If the channel cannot be connected, the shop still opens and the seller sees the reason with a link to try again. Checked in five languages in a browser at 360 px with simulated server replies; not yet with a real channel in Telegram.
 - Opening a shop asks for an email and password for the seller dashboard. Existing shops set them under Sell, Settings.
 - The Sell tab has a button that opens the dashboard already signed in. Both apps use the same shop data and refresh about every ten seconds.
+
+## Bargaining, sellers and Pro, 25 Dec
+
+- **Bargaining.** The agent bargains only on products with a lowest price set by the seller. Code decides on each offer, so the limit never reaches a model or a buyer. After six tries the owner decides. An offer lasts two days and ends when the listed price changes. The owner still accepts every request.
+- **Sellers and comparisons.** Every card names the shop and compares its price with the same item, in the same condition, at other shops. Nothing is shown when only one shop lists it.
+- **Gebeya Pro.** One free 14-day trial per shop, started by the owner. Pro products take turns in a labelled Featured row and get a badge. Pro never changes search, comparisons or the assistant. There is no payment, and no price is set.
+- Needs the migration `20261225120000_bargaining_and_pro` before the API is deployed.
 
 ## Phone check
 

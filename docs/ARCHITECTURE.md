@@ -77,3 +77,7 @@ A post is identified by channel and message number, so it is imported once. An e
 - Unknown stock cannot be described as available.
 - An order needs a yes in a later message, and the database allows one open request per customer and product.
 - The agent stays silent while the seller has taken over.
+
+## Bargaining
+
+The seller can set a private lowest price per product (`Product.minPriceEtb`). When a buyer makes an offer, the agent calls `check_offer`. The server checks that the buyer really wrote that number, compares it with the limit in code (`apps/api/src/bargain.ts`), and returns accept, a counter-offer, or "ask the owner". The model only sees the price it may state. The order request takes its price from the database, not from the model, and the owner still has to accept it.

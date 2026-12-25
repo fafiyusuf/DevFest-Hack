@@ -6,7 +6,7 @@ import { api, isPreview, type Explanation, type Product } from "../api";
 import PriceRangeBar from "../components/PriceRangeBar";
 import ProductCard, { CompareToggle } from "../components/ProductCard";
 import RequestSheet from "../components/RequestSheet";
-import { Availability, ChannelTag, ErrorNote, Loading, More, ProductImage, SampleTag, TelegramOnly, TopBar } from "../components/ui";
+import { Availability, ChannelTag, ErrorNote, Loading, MarketNote, More, ProductImage, SampleTag, ShopName, TelegramOnly, TopBar } from "../components/ui";
 import { useShared } from "../nav";
 import { bindMainButton, hasMainButton, openPost } from "../telegram";
 import { useLoad } from "../../../shared/useLoad";
@@ -161,7 +161,10 @@ export default function ProductDetail({ id }: { id: string }) {
               <span className="text-[28px] leading-none font-bold text-forest">{etb(product.priceEtb)}</span>
               {product.isSample && <SampleTag className="shrink-0" />}
             </p>
+            {product.yourPriceEtb && <p className="mt-2 w-fit rounded-full bg-emerald-tint px-3 py-1 text-sm font-semibold text-emerald">{t("thread.yourPrice", { price: etb(product.yourPriceEtb) })}</p>}
             <h1 className="mt-2 text-xl leading-snug font-semibold break-words">{product.name}</h1>
+            <ShopName shop={product.shop} className="mt-1.5 text-[15px]" />
+            <MarketNote product={product} className="mt-1" />
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
               <Availability available={product.available} />
               <span>{conditionLabel(product.condition)}</span>

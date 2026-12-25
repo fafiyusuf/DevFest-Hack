@@ -4,6 +4,7 @@ import { z } from "zod";
 import { groundingSource, priceDifferences, strangeLetters, unsupportedNumbers } from "../ai/grounding.js";
 import { AiError, ProvidersFailedError, runStructured, type AiProvider } from "../ai/provider.js";
 import { LANGUAGE_NAMES } from "../ai/shopper.js";
+import { canBargain, offeredPrice } from "../bargain.js";
 import { prisma, publicProduct } from "../db.js";
 import { asLanguage, guessLanguage, t, type Language } from "../i18n.js";
 import { AGENT_PROMPT } from "./prompt.js";
@@ -66,6 +67,9 @@ export async function runAgent(provider: AiProvider | null, request: AgentReques
   const context: ToolContext = {
     shop,
     conversationId: request.conversationId ?? null,
+    productId: request.productId,
+    customerText: [...request.history.filter((turn) => turn.role === "shopper").map((turn) => turn.text), request.question].join("\n"),
+    offeredEtb: null,
     customer: request.customer ?? null,
     pendingOrder: request.pendingOrder ?? null,
     seen: new Map(),
@@ -78,7 +82,14 @@ export async function runAgent(provider: AiProvider | null, request: AgentReques
     : null;
   if (product) context.seen.set(product.id, product);
 
-  const facts = { shop: shopFacts(shop), productInQuestion: product && forAgent(product) };
+  if (product && request.conversationId) context.offeredEtb = await offeredPrice({ id: request.conversationId }, product);
+
+  const facts = {
+    shop: shopFacts(shop),
+    // The seller's limit itself is never in here.
+    productInQuestion: product && { ...forAgent(product), negotiable: await canBargain(product) },
+    ...(context.offeredEtb ? { priceAlreadyOfferedToThisCustomerEtb: context.offeredEtb } : {}),
+  };
   const own = groundingSource(facts);
   // Everything the reply may take a number from. Customer text is deliberately not part of it.
   const evidence: unknown[] = [facts, ownerAnswer ?? null];
@@ -180,7 +191,7 @@ async function findProblem(
   text: string,
   { request, context, evidence, own, steps }: { request: AgentRequest; context: ToolContext; evidence: unknown[]; own: string; steps: Step[] },
 ): Promise<string | null> {
-  const prices = [...context.seen.values()].map((product) => product.priceEtb);
+  const prices = [...[...context.seen.values()].map((product) => product.priceEtb), ...(context.offeredEtb ? [context.offeredEtb] : [])];
   const totals = prices.flatMap((price) => [2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => price * count));
   const invented = unsupportedNumbers(text, groundingSource(evidence), [...totals, ...priceDifferences(prices)]);
   if (invented.length) return `These numbers are not in any tool result: ${invented.join(", ")}. Leave them out, or call ask_owner.`;
@@ -192,7 +203,11 @@ async function findProblem(
   const searched = steps.some((step) => step.type === "tool" && step.tool === "search_catalog");
   if (!context.escalation && !request.ownerAnswer && !searched) {
     const proposed = unsupportedNumbers(request.question, own);
-    if (proposed.length && unsupportedNumbers(text, own).length) return "The customer proposed a number. Only the owner can agree to it: call ask_owner.";
+    const bargained = groundingSource(steps.filter((step) => step.type === "tool" && step.tool === "check_offer"  && !("error" in (step.result as object))).map((step) => (step as Extract<Step, { type: "tool" }>).result));
+    // What is left after our own prices, totals and differences is the customer's number.
+    if (proposed.length && unsupportedNumbers(text, own + bargained, bargained.length > 2 ? [...totals, ...priceDifferences(prices)] : []).length) {
+      return "The customer proposed a number that you may not repeat or agree to. If the product is negotiable call check_offer and use only its price. Otherwise call ask_owner.";
+    }
   }
 
   if (!context.escalation && !request.ownerAnswer && OWNER_PROMISE.test(text) && !context.orderId) {

@@ -13,6 +13,7 @@ import Enquiries from "./views/Enquiries";
 import Login from "./views/Login";
 import Orders from "./views/Orders";
 import Overview from "./views/Overview";
+import ProCard from "./views/ProCard";
 import Products from "./views/Products";
 import ShopSettings from "./views/ShopSettings";
 
@@ -120,7 +121,13 @@ function Workspace({ me, onMe, onLogout }: { me: Me; onMe: (me: Me) => void; onL
               <SampleTag /> {t("s.sampleShop")}
             </p>
           )}
-          {page === "overview" && <Overview stats={stats} />}
+          {page === "overview" && (
+            <>
+              <Overview stats={stats} />
+              <div className="h-6" />
+              <ProCard />
+            </>
+          )}
           {page === "products" && <Products />}
           {page === "enquiries" && <Enquiries selectedId={id} />}
           {page === "orders" && <Orders />}

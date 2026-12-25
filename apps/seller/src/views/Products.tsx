@@ -48,6 +48,7 @@ function toInput(values: FormValues): ProductInput {
     brand: values.brand || null,
     model: values.model || null,
     priceEtb: values.priceEtb,
+    minPriceEtb: values.minPriceEtb ?? null,
     condition: values.condition,
     available: fromStock(values.stock),
     description: values.description || null,
@@ -114,6 +115,16 @@ function Editor({ product, onClose, onSaved }: { product: Product | null; onClos
             <Input maxLength={80} />
           </Form.Item>
         </div>
+
+        <Form.Item
+          label={t("s.prod.minPrice")}
+          name="minPriceEtb"
+          extra={t("s.prod.minPriceHint")}
+          dependencies={["priceEtb"]}
+          rules={[({ getFieldValue }) => ({ validator: (_rule, value?: number | null) => (value && value >= getFieldValue("priceEtb") ? Promise.reject(new Error(t("s.prod.minPriceHigh"))) : Promise.resolve()) })]}
+        >
+          <InputNumber min={1} max={1_000_000_000} precision={0} style={{ width: "100%" }} />
+        </Form.Item>
 
         <h3 className="mt-2 mb-3 border-t border-line pt-4 text-base font-semibold">{t("product.specs")}</h3>
         <Form.Item label={t("field.cpu")} name="cpu">

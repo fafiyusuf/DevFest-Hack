@@ -7,8 +7,9 @@ import { receiveShopperMessage, shopperThread } from "../conversations.js";
 import { prisma, publicProduct } from "../db.js";
 import { HttpError, param, parse } from "../http.js";
 import { LANGUAGES } from "../i18n.js";
-import { requireShopper } from "../identity.js";
-import { comparableListings, priceRanges } from "../insights.js";
+import { offeredPrice } from "../bargain.js";
+import { readShopper, requireShopper } from "../identity.js";
+import { comparableListings, listed, priceRanges } from "../insights.js";
 import { aiLimit, writeLimit } from "../limits.js";
 import { createOrderRequest, OPEN_STATUSES, OrderError, shopperOrder } from "../orders.js";
 
@@ -66,11 +67,14 @@ export function shopperRoutes(provider: AiProvider | null) {
       orderBy: [{ priceEtb: "asc" }, { id: "asc" }],
       take: 200,
     });
-    response.json(products);
+    response.json(await listed(products));
   });
 
   router.get("/products/:id", async (request, response) => {
-    response.json(await listedProduct(param(request, "id")));
+    const row = await listedProduct(param(request, "id"));
+    const shopper = readShopper(request);
+    const [product] = await listed([row]);
+    response.json({ ...product, yourPriceEtb: shopper && (await offeredPrice({ telegramUserId: shopper.id }, row)) });
   });
 
   router.get("/products/:id/insights", async (request, response) => {
@@ -109,7 +113,9 @@ export function shopperRoutes(provider: AiProvider | null) {
       }),
       request.body,
     );
-    response.json(await assist(provider, input));
+    const answer = await assist(provider, input);
+    const products = await listed(answer.recommendations.map((item) => item.product));
+    response.json({ ...answer, recommendations: answer.recommendations.map((item, index) => ({ ...item, product: products[index] })) });
   });
 
   router.post("/products/:id/explain", aiLimit, async (request, response) => {
@@ -162,7 +168,8 @@ export function shopperRoutes(provider: AiProvider | null) {
     );
     const product = await listedProduct(input.productId);
     try {
-      const order = await createOrderRequest({ product, shopper: request.shopper!, quantity: input.quantity, message: input.message || null });
+      const agreedPriceEtb = await offeredPrice({ telegramUserId: request.shopper!.id }, product);
+      const order = await createOrderRequest({ product, shopper: request.shopper!, quantity: input.quantity, message: input.message || null, agreedPriceEtb });
       response.status(201).json(order);
     } catch (error) {
       if (error instanceof OrderError) throw new HttpError(409, error.message);
@@ -187,7 +194,7 @@ export function shopperRoutes(provider: AiProvider | null) {
   const ownThread = async (conversationId: string, telegramUserId: string) => {
     const thread = await prisma.conversation.findFirst({ where: { id: conversationId, telegramUserId }, select: shopperThread });
     if (!thread) throw new HttpError(404, "Conversation not found");
-    return thread;
+    return { ...thread, yourPriceEtb: await offeredPrice({ id: conversationId }, thread.product) };
   };
 
   router.get("/conversations", requireShopper, async (request, response) => {

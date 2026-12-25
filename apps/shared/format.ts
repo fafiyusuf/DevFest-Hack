@@ -49,6 +49,8 @@ export function timeAgo(iso: string) {
 
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Addis_Ababa" });
 
+export const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Addis_Ababa" });
+
 /** "@shop" for a product that was published from a post in that public Telegram channel. */
 export const channelOf = (sourceUrl: string | null | undefined) => {
   const name = sourceUrl?.match(/^https:\/\/t\.me\/([A-Za-z]\w{3,31})\/\d+$/)?.[1];

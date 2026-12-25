@@ -1,6 +1,6 @@
-import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, Send, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImageOff, LoaderCircle, Send, Store, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { availabilityLabel, channelOf, isIllustrative, orderLabel } from "../../../shared/format";
+import { availabilityLabel, channelOf, etb, isIllustrative, orderLabel } from "../../../shared/format";
 import { t } from "../../../shared/i18n";
 import type { OrderStatus } from "../../../shared/types";
 import { apiAssetUrl } from "../api";
@@ -47,6 +47,25 @@ export function ChannelTag({ sourceUrl, className = "" }: { sourceUrl?: string |
       </span>
     )
   );
+}
+
+/** Who sells it, always named, since many shops list the same thing. */
+export function ShopName({ shop, className = "" }: { shop: { name: string; pro?: boolean }; className?: string }) {
+  return (
+    <span className={`flex min-w-0 items-center gap-1.5 text-[13px] font-medium ${className}`}>
+      <Store size={14} className="shrink-0 text-muted" aria-hidden="true" />
+      <span className="truncate">{shop.name}</span>
+      {shop.pro && <span className="shrink-0 rounded-full bg-saffron px-1.5 text-[11px] leading-[18px] font-bold text-ink">{t("shop.pro")}</span>}
+    </span>
+  );
+}
+
+/** Against the lowest listed price of the same item. Counted by the server, never estimated. */
+export function MarketNote({ product, className = "" }: { product: { priceEtb: number; market?: { shops: number; lowestEtb: number } | null }; className?: string }) {
+  if (!product.market) return null;
+  const { shops, lowestEtb } = product.market;
+  const best = product.priceEtb <= lowestEtb;
+  return <span className={`block text-[13px] font-medium ${best ? "text-emerald" : "text-gold"} ${className}`}>{best ? t("card.lowest", { n: shops }) : t("card.from", { price: etb(lowestEtb), n: shops })}</span>;
 }
 
 export function Availability({ available }: { available: boolean | null }) {

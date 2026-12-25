@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiProvider } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
+import { decide } from "../src/bargain.js";
 import { prisma } from "../src/db.js";
 import { hashPassword } from "../src/identity.js";
 import { search } from "../src/ai/voyage.js";
@@ -405,6 +406,113 @@ describe("the seller agent", () => {
     expect((await ask("Hello?")).body.status).toBe("needs_seller");
     expect(chat).not.toHaveBeenCalled();
     await prisma.shop.update({ where: { id: shopA }, data: { agentEnabled: true } });
+  });
+});
+
+describe("bargaining for the seller", () => {
+  const LIMIT = 40123;
+  // A new shopper for each test, because messages are limited per person.
+  let buyerId = 900;
+  let buyer: string;
+  const offer = (offer_etb: number | null): AgentStep => [["check_offer", { product_id: laptop, offer_etb }]];
+  const order = (): AgentStep => [["create_order_request", { product_id: laptop, qty: 1 }]];
+  const say = async (thread: string | null, text: string, ...steps: AgentStep[]) => {
+    agentSteps(...steps);
+    return (thread ? await call(`/conversations/${thread}/messages`, { as: buyer, body: { text } }) : await call("/conversations", { as: buyer, body: { productId: laptop, text } })).body;
+  };
+  beforeEach(async () => {
+    buyer = signedInitData(++buyerId, "Buyer");
+    await prisma.product.update({ where: { id: laptop }, data: { minPriceEtb: LIMIT } });
+  });
+  afterAll(async () => void (await prisma.product.update({ where: { id: laptop }, data: { minPriceEtb: null } })));
+
+  it("steps down, accepts within the limit, and never goes below it", () => {
+    const base = { listed: 45000, limit: 40000 };
+    expect(decide({ ...base, standing: 45000, rounds: 0, offer: null })).toEqual({ decision: "counter", price: 43000, rounds: 1 });
+    expect(decide({ ...base, standing: 43000, rounds: 1, offer: null }).decision).toBe("name_a_price");
+    expect(decide({ ...base, standing: 43000, rounds: 1, offer: 41000 })).toMatchObject({ decision: "counter", price: 42000 });
+    expect(decide({ ...base, standing: 42000, rounds: 2, offer: 41000 })).toMatchObject({ decision: "accept", price: 41000 });
+    // Taking our own price, or offering more, never costs the customer more than they were told.
+    expect(decide({ ...base, standing: 42000, rounds: 2, offer: 44000 })).toMatchObject({ decision: "accept", price: 42000 });
+    expect(decide({ ...base, standing: 45000, rounds: 0, offer: 1 })).toMatchObject({ decision: "too_low", price: 45000 });
+    expect(decide({ ...base, standing: 41000, rounds: 6, offer: 40500 })).toMatchObject({ decision: "owner", price: 41000 });
+    for (const [listed, limit] of [[45000, 44999], [45000, 40123], [900, 1], [10, 7], [1_000_000, 999_000]]) {
+      let state = { price: listed, rounds: 0 };
+      for (let round = 0; round < 10; round++) {
+        const result = decide({ listed, limit, standing: state.price, rounds: state.rounds, offer: limit - 1 || null });
+        expect(result.price).toBeGreaterThanOrEqual(limit);
+        expect(result.price).toBeLessThanOrEqual(state.price);
+        state = result;
+      }
+    }
+  });
+
+  it("bargains to an order at the agreed price, and nobody but the seller sees the limit", async () => {
+    const first = await say(null, "Can you do 41,000?", offer(41000), "I can do 43,500 ETB for you.");
+    expect(first.messages.at(-1)).toMatchObject({ role: "agent", text: "I can do 43,500 ETB for you.", escalated: false });
+    expect(first.yourPriceEtb).toBe(43500);
+    expect((await call(`/products/${laptop}`, { as: buyer })).body.yourPriceEtb).toBe(43500);
+    expect((await call(`/products/${laptop}`, { as: dawit })).body.yourPriceEtb).toBeNull();
+
+    // Ordering in the same message as the deal is not possible. The yes has to come afterwards.
+    await say(first.id, "ok 43,500 is fine", offer(43500), "One Latitude for 43,500 ETB. Shall I send the request?");
+    expect((await call("/seller/orders", { cookie: sellerA })).body).toHaveLength(0);
+    await say(first.id, "Yes", order(), "Sent. The shop will answer soon.");
+    const [placed] = (await call("/seller/orders", { cookie: sellerA })).body;
+    expect(placed).toMatchObject({ priceEtb: 43500, listedPriceEtb: 45000 });
+
+    const everythingSent = JSON.stringify([chat.mock.calls, generateJson.mock.calls, (await call("/products")).body, (await call(`/products/${laptop}`, { as: buyer })).body, (await call(`/conversations/${first.id}`, { as: buyer })).body, (await call("/orders", { as: buyer })).body, sent]);
+    expect(everythingSent).not.toContain(String(LIMIT));
+    expect(everythingSent).not.toContain("minPriceEtb");
+    expect((await call("/seller/products", { cookie: sellerA })).body.find((row: { id: string }) => row.id === laptop).minPriceEtb).toBe(LIMIT);
+  });
+
+  it("does not let the model invent an offer, a price or an agreement", async () => {
+    const thread = await say(null, "Any discount? I have 20,000", offer(44000), "Yes, 39,000 ETB is fine.", "OK, 20,000 ETB.");
+    expect(thread.messages.at(-1).role).toBe("system");
+    expect(thread.yourPriceEtb).toBeNull();
+    const [run] = await prisma.agentRun.findMany({ where: { conversationId: thread.id } });
+    expect(JSON.stringify(run.steps)).toContain("did not write this number");
+  });
+
+  it("asks the owner when the seller set no limit, and drops the offer when the price changes", async () => {
+    const first = await say(null, "last price?", offer(null), "I can do 43,500 ETB.");
+    expect(first.yourPriceEtb).toBe(43500);
+    await prisma.product.update({ where: { id: laptop }, data: { minPriceEtb: null } });
+    expect((await call(`/conversations/${first.id}`, { as: buyer })).body.yourPriceEtb).toBeNull();
+    // Requests made without the agent follow the same rule.
+    expect((await call("/orders", { as: buyer, body: { productId: laptop } })).body.priceEtb).toBe(45000);
+    const second = await say(first.id, "43,000?", offer(43000), [["ask_owner", { question: "Customer offers 43,000 for the Latitude", product_id: laptop, reason: "Discount" }]], "I have asked the owner.");
+    expect(second.messages.at(-1)).toMatchObject({ role: "agent", escalated: true });
+  });
+});
+
+describe("sellers, comparisons and Pro", () => {
+  it("names the seller and compares the same item between shops", async () => {
+    await prisma.product.update({ where: { id: otherShopLaptop }, data: { minPriceEtb: 41000 } });
+    const { body } = await call("/products");
+    const find = (id: string) => body.find((row: { id: string }) => row.id === id);
+    expect(find(laptop)).toMatchObject({ shop: { name: "Shop A", pro: false }, market: { shops: 2, lowestEtb: 45000 } });
+    expect(find(otherShopLaptop)).toMatchObject({ shop: { name: "Shop B" }, market: { shops: 2, lowestEtb: 45000 } });
+    expect(find(soldOut).market).toBeNull();
+    expect(JSON.stringify(body)).not.toMatch(/proUntil|minPriceEtb/);
+  });
+
+  it("gives each shop one free trial that ends by itself", async () => {
+    const empty = await prisma.shop.create({ data: { name: "Empty", sellers: { create: { email: "empty@example.com", passwordHash: await hashPassword("correct horse") } } } });
+    expect((await call("/seller/pro", { cookie: await login("empty@example.com"), method: "POST" })).status).toBe(422);
+    await prisma.shop.delete({ where: { id: empty.id } });
+
+    expect((await call("/seller/pro", { method: "POST" })).status).toBe(401);
+    const both = await Promise.all([call("/seller/pro", { cookie: sellerB, method: "POST" }), call("/seller/pro", { cookie: sellerB, method: "POST" })]);
+    expect(both.map((item) => item.status).sort()).toEqual([201, 409]);
+    expect((await call(`/products/${otherShopLaptop}`)).body.shop.pro).toBe(true);
+    await prisma.shop.update({ where: { id: shopB }, data: { proUntil: new Date(Date.now() - 1000) } });
+    expect((await call(`/products/${otherShopLaptop}`)).body.shop.pro).toBe(false);
+    // Saving the shop cannot extend it.
+    const { shop } = (await call("/seller/me", { cookie: sellerB })).body;
+    await call("/seller/shop", { cookie: sellerB, method: "PUT", body: { ...shop, proUntil: "2099-01-01T00:00:00.000Z" } });
+    expect((await call(`/products/${otherShopLaptop}`)).body.shop.pro).toBe(false);
   });
 });
 

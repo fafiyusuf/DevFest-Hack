@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 
 export const prisma = new PrismaClient();
 
-/** Product fields that are safe to send to anyone. */
+/** Product fields that are safe to send to anyone. `proUntil` becomes `pro` in `listed()`. */
 export const publicProduct = {
   id: true,
   name: true,
@@ -19,5 +19,5 @@ export const publicProduct = {
   isSample: true,
   updatedAt: true,
   confirmedAt: true,
-  shop: { select: { id: true, name: true, location: true, isSample: true } },
+  shop: { select: { id: true, name: true, location: true, isSample: true, proUntil: true } },
 } as const;

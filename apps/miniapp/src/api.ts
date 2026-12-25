@@ -3,7 +3,12 @@ import type { Message, OrderStatus, Product as BaseProduct, ProductInput, Seller
 import { chosenLanguage, t, type Language, type TextKey } from "../../shared/i18n";
 import { initData } from "./telegram";
 
-export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null } };
+export type Product = BaseProduct & { shop: { id: string; name: string; location?: string | null; pro?: boolean };
+  /** The same item in the same condition, when at least two shops list it. */
+  market?: { shops: number; lowestEtb: number } | null;
+  /** What the shop's agent offered this shopper. */
+  yourPriceEtb?: number | null;
+};
 export type Shop = { id: string; name: string; location: string | null; description: string | null; isSample: boolean; productCount: number };
 export type PriceRange = {
   productId: string;
@@ -55,6 +60,7 @@ export type Thread = {
   product: ThreadProduct;
   shop: { id: string; name: string };
   messages: Message[];
+  yourPriceEtb?: number | null;
 };
 export type SellerProduct = BaseProduct & { requests: number; enquiries: number };
 export type Merchant =
@@ -173,6 +179,7 @@ export const merchant = {
   saveAccount: (body: Account) => sell<{ email: string }>("/merchant/account", { method: "PUT", body, errors: { 400: "sell.accountCheck", 422: "sell.emailTaken" } }),
   dashboardLink: () => sell<{ url: string }>("/merchant/dashboard-link", { method: "POST", errors: { 503: "bot.noAddress" } }),
   saveShop: (body: SellerShop) => sell<SellerShop>("/seller/shop", { method: "PUT", body }),
+  startPro: () => sell<SellerShop>("/seller/pro", { method: "POST", errors: { 422: "pro.needProduct" } }),
   products: () => sell<SellerProduct[]>("/seller/products"),
   createProduct: (body: ProductInput) => sell<BaseProduct>("/seller/products", { body }),
   updateProduct: (productId: string, body: ProductInput) => sell<BaseProduct>(`/seller/products/${id(productId)}`, { method: "PATCH", body }),

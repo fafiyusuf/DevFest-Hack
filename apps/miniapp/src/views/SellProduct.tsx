@@ -47,12 +47,14 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
       brand: text("brand"),
       model: text("model"),
       priceEtb: Number(text("priceEtb")),
+      minPriceEtb: text("minPriceEtb") ? Number(text("minPriceEtb")) : null,
       condition: text("condition") ?? "",
       available: stock === "yes" ? true : stock === "no" ? false : null,
       description: text("description"),
       specs,
     };
     const done = await run(async () => {
+      if (input.minPriceEtb && input.minPriceEtb >= input.priceEtb) throw new Error(t("s.prod.minPriceHigh"));
       if (post) return merchant.publishImport(post.id, { ...input, usePhoto: form.has("usePhoto") });
       const saved = savedId ? await merchant.updateProduct(savedId, input) : await merchant.createProduct(input);
       setSavedId(saved.id);
@@ -104,6 +106,14 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
               ))}
             </select>
           </Labelled>
+        </div>
+        <div>
+          <Labelled label={t("s.prod.minPrice")}>
+            <input name="minPriceEtb" type="number" inputMode="numeric" min={1} max={1_000_000_000} step={1} defaultValue={product?.minPriceEtb ?? ""} aria-describedby="min-price-hint" className="field" />
+          </Labelled>
+          <p id="min-price-hint" className="mt-1.5 text-[13px] text-muted">
+            {t("s.prod.minPriceHint")}
+          </p>
         </div>
         <Labelled label={t("s.prod.stock")}>
           <select name="stock" defaultValue={start.available === true ? "yes" : start.available === false ? "no" : ""} className="field">

@@ -14,6 +14,7 @@ import { LANGUAGES } from "../i18n.js";
 import { createLinkToken, useLinkToken } from "../links.js";
 import { agentTestLimit, loginLimit } from "../limits.js";
 import { decideOrder, OPEN_STATUSES, sellerOrder } from "../orders.js";
+import { startTrial } from "../pro.js";
 import { createProduct, optionalText, productInput, sellerProduct, updateProduct } from "../products.js";
 import { telegram } from "../telegram/client.js";
 
@@ -43,6 +44,7 @@ export const shopSelect = {
   agentEnabled: true,
   ownerLanguage: true,
   isSample: true,
+  proUntil: true,
 } as const;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } });
@@ -92,6 +94,12 @@ export function sellerRoutes(provider: AiProvider | null) {
   router.put("/shop", requireOwner, async (request, response) => {
     const data = parse(shopInput, request.body);
     response.json(await prisma.shop.update({ where: { id: request.seller!.shopId }, data, select: shopSelect }));
+  });
+
+  router.post("/pro", requireOwner, async (request, response) => {
+    const { shopId } = request.seller!;
+    await startTrial(shopId);
+    response.status(201).json(await prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: shopSelect }));
   });
 
   /** Opens the bot and connects the owner's Telegram account to this shop. */

@@ -1,6 +1,8 @@
 import type { FunctionDeclaration } from "@google/genai";
 import { Prisma, type Shop } from "@prisma/client";
 import { z } from "zod";
+import { amounts } from "../ai/grounding.js";
+import { bargain, offeredPrice, type Decision } from "../bargain.js";
 import { describe, searchProducts, type CatalogueProduct } from "../ai/catalogue.js";
 import { toVector } from "../ai/indexing.js";
 import { search } from "../ai/voyage.js";
@@ -10,13 +12,19 @@ import { LANGUAGE_NAMES } from "../ai/shopper.js";
 import { comparableListings } from "../insights.js";
 import { createOrderRequest, OrderError } from "../orders.js";
 
-export type PendingOrder = { productId: string; quantity: number };
+export type PendingOrder = { productId: string; quantity: number; unitPriceEtb?: number };
 
 /** Set by the server for every run. The model never sees or chooses the shop or the customer. */
 export type ToolContext = {
   shop: Shop;
   conversationId: string | null;
   customer: { id: string; name: string } | null;
+  /** The product this conversation is about. Only its price can be bargained over here. */
+  productId: string | null;
+  /** What the customer wrote, now and before. An offer has to be in here. */
+  customerText: string;
+  /** The lower price the customer was told, now or earlier. */
+  offeredEtb: number | null;
   /** What an earlier reply asked the customer to confirm. */
   pendingOrder: PendingOrder | null;
   /** Products the model has seen in this run. */
@@ -49,6 +57,11 @@ const schemas = {
     product_id: productId.nullish(),
     reason: z.string().max(200).describe("Why you cannot answer, in the owner's language"),
   }),
+  check_offer: z.object({
+    product_id: productId,
+    offer_etb: z.number().int().min(1).max(1_000_000_000).nullish().describe("The unit price the customer proposed or accepts, in birr. Null when they only ask for a discount or a last price"),
+    percent_off: z.number().min(1).max(99).nullish().describe("Only when the customer proposed a percentage instead of a price"),
+  }),
   create_order_request: z.object({
     product_id: productId,
     qty: z.number().int().min(1).max(100),
@@ -71,6 +84,7 @@ const descriptions: Record<ToolName, string> = {
   compare_products: "Reads two or three listings side by side.",
   get_price_insight: "Listed prices of the same model across Gebeya Mini App. These are listed prices, not a market value.",
   ask_owner: "Sends a question to the shop owner. The customer is answered automatically when the owner replies.",
+  check_offer: "Bargains for the shop. Tells you whether to accept the customer's price or which price to propose. Use it every time the customer asks for a lower price or accepts one, when 'negotiable' is true.",
   create_order_request: "Records an order request. The first call returns details for the customer to confirm. Call again after they say yes.",
   update_conversation_summary: "Replaces your saved notes about this conversation.",
 };
@@ -83,6 +97,15 @@ export const toolDeclarations = (names: ToolName[]): FunctionDeclaration[] =>
 /** A reply may come in the same step as these, because it does not depend on what they return. */
 export const REPLY_CAN_FOLLOW: string[] = ["ask_owner", "update_conversation_summary"];
 export const ALL_TOOLS = Object.keys(schemas) as ToolName[];
+
+const NEXT: Record<Decision, string> = {
+  accept: "Agreed. Tell the customer they get this price, and ask if you should send the order request. The shop still has to accept the request.",
+  counter: "Propose this price as your better offer, with one honest reason from the listing, and ask if you should send a request for one at this price. Do not repeat the customer's number.",
+  too_low: "Say kindly that it is too low for this product, and state this price. Do not repeat the customer's number.",
+  name_a_price: "Say this is the price you can give now, and ask which price they have in mind.",
+  final: "Say this is the best you can do. Do not go lower and do not repeat the customer's number.",
+  owner: "You cannot go lower. Call ask_owner with the customer's offer.",
+};
 
 const NOT_FOUND = { error: "No such product in this shop. Use an id from a tool result." };
 
@@ -169,23 +192,49 @@ const handlers: { [Name in ToolName]: (args: z.output<(typeof schemas)[Name]>, c
     return { sent: true, next: "Tell the customer honestly that you asked the owner and will answer here." };
   },
 
+  async check_offer({ product_id, offer_etb, percent_off }, context) {
+    const [product] = await ownProducts([product_id], context);
+    if (!product) return NOT_FOUND;
+    if (product_id !== context.productId) return { error: "Only the price of productInQuestion can be discussed here. Tell the customer to open the other product and ask there." };
+    if (product.available === false) return { error: "The shop marked this product as out of stock." };
+    const said = amounts(context.customerText);
+    // "35" is how people write 35,000. The price the customer was already told may be accepted without repeating it.
+    const stated = (value: number) => said.some((amount) => amount === value || (amount < 1000 && amount * 1000 === value));
+    if (offer_etb && offer_etb !== context.offeredEtb && !stated(offer_etb)) return { error: "The customer did not write this number. Pass their own price, or null and ask them to write one in digits." };
+    if (percent_off && !stated(percent_off)) return { error: "The customer did not write this percentage." };
+    const offer = offer_etb ?? (percent_off ? Math.round(product.priceEtb * (1 - percent_off / 100)) : null);
+    const result = await bargain(context.conversationId, product, offer);
+    if (!result) return { decision: "owner", next: "The shop did not allow you to change this price. Call ask_owner with the customer's offer." };
+    if (result.price < product.priceEtb) context.offeredEtb = result.price;
+    if (context.conversationId && ["accept", "counter", "final"].includes(result.decision)) {
+      // The reply asks "shall I send it at this price?", so a yes in the next message is the confirmation.
+      const quantity = context.pendingOrder?.productId === product_id ? context.pendingOrder.quantity : 1;
+      const pendingOrder: PendingOrder = { productId: product_id, quantity, unitPriceEtb: result.price };
+      await prisma.conversation.update({ where: { id: context.conversationId }, data: { pendingOrder } });
+    }
+    return { decision: result.decision, priceEtb: result.price, listedPriceEtb: product.priceEtb, next: NEXT[result.decision] };
+  },
+
   async create_order_request({ product_id, qty, note }, context) {
     const [product] = await ownProducts([product_id], context);
     if (!product) return NOT_FOUND;
     if (product.available === false) return { error: "The shop marked this product as out of stock." };
-    const details = { product: product.name, quantity: qty, unitPriceEtb: product.priceEtb, totalEtb: product.priceEtb * qty };
+    // Read again from the database, so the model cannot choose the price.
+    const agreedPriceEtb = context.conversationId ? await offeredPrice({ id: context.conversationId }, product) : null;
+    const unitPriceEtb = agreedPriceEtb ?? product.priceEtb;
+    const details = { product: product.name, quantity: qty, unitPriceEtb, totalEtb: unitPriceEtb * qty };
     // Confirmation has to come in a later message, so one message can never create an order.
-    const confirmed = context.pendingOrder?.productId === product_id && context.pendingOrder.quantity === qty;
+    const confirmed = context.pendingOrder?.productId === product_id && context.pendingOrder.quantity === qty && context.pendingOrder.unitPriceEtb === unitPriceEtb;
     if (!confirmed) {
       if (context.conversationId) {
-        const pendingOrder: PendingOrder = { productId: product_id, quantity: qty };
+        const pendingOrder: PendingOrder = { productId: product_id, quantity: qty, unitPriceEtb };
         await prisma.conversation.update({ where: { id: context.conversationId }, data: { pendingOrder } });
       }
       return { created: false, askCustomerToConfirm: details };
     }
     if (!context.customer || !context.conversationId) return { created: false, error: "Orders cannot be placed in a test." };
     try {
-      const order = await createOrderRequest({ product, shopper: context.customer, quantity: qty, message: note ?? null });
+      const order = await createOrderRequest({ product, shopper: context.customer, quantity: qty, message: note ?? null, agreedPriceEtb });
       context.orderId = order.id;
       await prisma.conversation.update({ where: { id: context.conversationId }, data: { pendingOrder: Prisma.DbNull } });
       return { created: true, details, status: "Waiting for the shop to accept" };

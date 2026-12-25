@@ -34,6 +34,9 @@ function numbers(text: string): Found[] {
   });
 }
 
+/** The amounts a text mentions. */
+export const amounts = (text: string) => numbers(text).filter((entry) => !entry.time).map((entry) => entry.value);
+
 /** Returns the numbers in `text` that `source` does not support. Small plain counts are ignored. */
 export function unsupportedNumbers(text: string, source: string, derived: Iterable<number> = []) {
   const known = numbers(source);

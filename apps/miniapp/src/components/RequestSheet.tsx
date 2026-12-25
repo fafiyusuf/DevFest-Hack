@@ -9,6 +9,7 @@ import { ErrorNote, Sheet } from "./ui";
 
 export default function RequestSheet({ product, onClose }: { product: Product; onClose: () => void }) {
   const { go } = useShared();
+  const price = product.yourPriceEtb ?? product.priceEtb;
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -63,9 +64,12 @@ export default function RequestSheet({ product, onClose }: { product: Product; o
         />
 
         <div className="mt-4 flex items-baseline justify-between border-t border-line pt-3">
-          <span className="text-muted">{t("request.total")}</span>
-          <span className="text-2xl font-bold text-forest">{etb(product.priceEtb * quantity)}</span>
+          <span className="text-muted">
+            {t("request.total")} {price < product.priceEtb && <s>{etb(product.priceEtb * quantity)}</s>}
+          </span>
+          <span className="text-2xl font-bold text-forest">{etb(price * quantity)}</span>
         </div>
+        {price < product.priceEtb && <p className="mt-1 text-sm font-medium text-emerald">{t("thread.yourPrice", { price: etb(price) })}</p>}
         <p className="mt-1 text-sm text-muted">{t("request.note")}</p>
 
         {error && (

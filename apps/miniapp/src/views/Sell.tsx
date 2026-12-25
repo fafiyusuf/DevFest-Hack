@@ -1,11 +1,11 @@
-import { ChartColumn, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Store } from "lucide-react";
+import { ChartColumn, Check, ExternalLink, MessageCircle, Package, Plus, ReceiptText, Rss, Settings, Sparkles, Store } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { etb, timeAgo } from "../../../shared/format";
+import { etb, longDate, timeAgo } from "../../../shared/format";
 import { t, type Language, type TextKey } from "../../../shared/i18n";
 import type { SellerOrder } from "../../../shared/types";
 import { useLoad } from "../../../shared/useLoad";
 import { merchant, type Account, type ImportCandidate, type Merchant, type SellerProduct } from "../api";
-import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, TelegramOnly, TopBar } from "../components/ui";
+import { Availability, Empty, ErrorNote, Loading, More, OrderBadge, ProductImage, SampleTag, Segments, Sheet, TelegramOnly, TopBar } from "../components/ui";
 import { useShared, type SellTab } from "../nav";
 import { askToMessage, openPage, shareLink } from "../telegram";
 import ShopOpening, { loadRibbon } from "./ShopOpening";
@@ -163,7 +163,7 @@ function DashboardLink() {
         type="button"
         disabled={busy}
         onClick={() => void run(async () => openPage((await merchant.dashboardLink()).url))}
-        className="panel mt-3 mb-4 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]"
+        className="panel mt-3 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]"
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-control bg-forest-tint text-forest">
           <ChartColumn size={20} />
@@ -175,9 +175,61 @@ function DashboardLink() {
         <ExternalLink size={18} className="shrink-0 text-muted" />
       </button>
       {error && (
-        <div className="mb-4">
+        <div className="mt-3">
           <ErrorNote message={error} />
         </div>
+      )}
+    </>
+  );
+}
+
+/** The free trial. There is no payment anywhere in the app. */
+function ProCard({ shop, onChange }: { shop: Open["shop"]; onChange: () => void }) {
+  const { busy, error, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const active = shop.proUntil !== null && new Date(shop.proUntil) > new Date();
+  const status = shop.proUntil ? t(active ? "pro.active" : "pro.ended", { date: longDate(shop.proUntil) }) : t("pro.text");
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="panel mt-3 flex w-full items-center gap-3 p-3 text-left transition-transform duration-150 active:scale-[0.98]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-saffron text-ink">
+          <Sparkles size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block leading-snug font-semibold">{t("pro.title")}</span>
+          <span className="block text-[13px] text-muted">{status}</span>
+        </span>
+      </button>
+      {open && (
+        <Sheet title={t("pro.title")} text={status} onClose={() => setOpen(false)}>
+          <ul className="mt-4 space-y-3">
+            {(["pro.benefit1", "pro.benefit2", "pro.fair"] as const).map((key) => (
+              <li key={key} className="flex gap-2.5">
+                <Check size={18} className="mt-0.5 shrink-0 text-emerald" /> {t(key)}
+              </li>
+            ))}
+          </ul>
+          {error && (
+            <div className="mt-4">
+              <ErrorNote message={error} />
+            </div>
+          )}
+          {!shop.proUntil && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (await run(merchant.startPro)) onChange();
+                }}
+                className="btn-primary mt-5 w-full"
+              >
+                {t("pro.start")}
+              </button>
+              <p className="mt-2 text-center text-[13px] text-muted">{t("pro.free")}</p>
+            </>
+          )}
+        </Sheet>
       )}
     </>
   );
@@ -304,6 +356,7 @@ function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => vo
         )}
       </div>
       {me.role === "owner" && <DashboardLink />}
+      {me.role === "owner" && <ProCard shop={me.shop} onChange={onChange} />}
       <Segments items={TABS.map(({ tab: id, label }) => ({ id, label: t(label), count: waiting[id] }))} active={tab} onChange={(name) => replace({ name: "sell", tab: name })} />
       <div className="pt-4">
         {tab === "products" && <Products from={products} me={me} />}
@@ -352,6 +405,7 @@ function Products({ from, me }: { from: From<SellerProduct[]>; me: Open }) {
                     <span className="min-w-0 flex-1">
                       <span className="block leading-snug font-semibold">{product.name}</span>
                       <span className="block font-semibold text-forest">{etb(product.priceEtb)}</span>
+                      {product.minPriceEtb && <span className="block text-[13px] text-muted">{t("s.prod.bargainsTo", { price: etb(product.minPriceEtb) })}</span>}
                       <span className="flex flex-wrap gap-x-3">
                         {product.available === null ? <span className="text-[13px] font-medium text-gold">{t("s.stock.unknown")}</span> : <Availability available={product.available} />}
                         {product.confirmedAt && <span className="text-[13px] text-muted">{t("product.confirmed", { when: timeAgo(product.confirmedAt) })}</span>}
@@ -420,6 +474,7 @@ function OrderRow({ order, onChange }: { order: SellerOrder; onChange: () => Pro
         {order.shopperName ?? t("s.shopper")}, {timeAgo(order.createdAt).toLowerCase()}
       </p>
       <p>{order.priceEtb === null ? t("activity.noPrice") : etb(order.priceEtb * order.quantity)}</p>
+      {order.listedPriceEtb !== null && <p className="text-sm font-medium text-emerald">{t("s.ord.negotiated", { price: etb(order.listedPriceEtb) })}</p>}
       {order.message && <p className="mt-2 rounded-control bg-forest-tint px-3 py-2 text-[15px]">“{order.message}”</p>}
       {order.sellerNote && (
         <p className="mt-2 text-sm text-muted">

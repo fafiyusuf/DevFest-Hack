@@ -1,4 +1,6 @@
+import type { CatalogueProduct } from "./ai/catalogue.js";
 import { prisma } from "./db.js";
+import { isPro } from "./pro.js";
 
 export const MIN_COMPARABLE = 3;
 /** From here on a range is shown without the "limited data" label. */
@@ -129,4 +131,32 @@ export async function priceRanges() {
     })
     .sort((a, b) => Number(a.isSample) - Number(b.isSample) || b.count - a.count)
     .slice(0, 5);
+}
+
+const sameThing = (row: Pick<CatalogueProduct, "isSample" | "category" | "brand" | "model" | "condition" | "specs">) =>
+  JSON.stringify([row.isSample, row.category.toLowerCase(), row.brand?.toLowerCase(), row.model?.toLowerCase(), row.condition.toLowerCase(), spec(row.specs, "ramGb"), spec(row.specs, "storageGb")]);
+
+/**
+ * Listings as shoppers see them: with the seller, and the lowest listed price of the same item in
+ * the same condition when at least two shops list it. A Pro shop is labelled, never ranked higher here.
+ */
+export async function listed<Row extends CatalogueProduct>(products: Row[]) {
+  const comparable = products.filter((row) => row.brand && row.model && row.available !== false);
+  const rows = comparable.length
+    ? await prisma.product.findMany({
+        where: { ...current(), brand: { in: [...new Set(comparable.map((row) => row.brand!))], mode: "insensitive" }, model: { not: null } },
+        select: { shopId: true, priceEtb: true, isSample: true, category: true, brand: true, model: true, condition: true, specs: true },
+      })
+    : [];
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) groups.set(sameThing(row), [...(groups.get(sameThing(row)) ?? []), row]);
+  return products.map(({ shop: { proUntil, ...shop }, ...product }) => {
+    const group = product.brand && product.model && product.available !== false ? withoutTypos(groups.get(sameThing(product)) ?? []) : [];
+    const shopCount = new Set([...group.map((row) => row.shopId), shop.id]).size;
+    return {
+      ...product,
+      shop: { ...shop, pro: isPro(proUntil) },
+      market: shopCount >= MIN_SHOPS ? { shops: shopCount, lowestEtb: Math.min(product.priceEtb, ...group.map((row) => row.priceEtb)) } : null,
+    };
+  });
 }

@@ -56,7 +56,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
   if (response.status === 401 && path !== "/login") window.dispatchEvent(new Event("signed-out"));
-  if (!response.ok || data === null) throw new ApiError(response.status, t(path === "/login" && response.status === 401 ? "s.login.wrong" : path === "/login-link" ? "s.login.link" : (ERRORS[response.status] ?? "error.generic")));
+  if (!response.ok || data === null) throw new ApiError(response.status, t(path === "/login" && response.status === 401 ? "s.login.wrong" : path === "/login-link" ? "s.login.link" : path === "/pro" && response.status === 422 ? "pro.needProduct" : (ERRORS[response.status] ?? "error.generic")));
   return data;
 }
 
@@ -66,7 +66,8 @@ export const api = {
   telegramLink: () => call<{ url: string }>("/telegram-link", "POST"),
   logout: () => call("/logout", "POST"),
   me: () => call<Me>("/me"),
-  saveShop: (shop: Omit<Shop, "id" | "isSample">) => call<Shop>("/shop", "PUT", shop),
+  saveShop: (shop: Omit<Shop, "id" | "isSample" | "proUntil">) => call<Shop>("/shop", "PUT", shop),
+  startPro: () => call<Shop>("/pro", "POST"),
   products: () =>
     isPreview ? Promise.resolve<Product[]>(demoProducts.map((product) => ({ ...product, requests: 0, enquiries: 0 }))) : call<Product[]>("/products"),
   createProduct: (input: ProductInput) => call<BaseProduct>("/products", "POST", input),

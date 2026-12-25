@@ -24,6 +24,8 @@ model Shop {
   ownerTelegramId String?        @unique
   ownerLanguage   String         @default("en") // en | am | om | so | ti
   isSample        Boolean        @default(false)
+  // Gebeya Pro. Null means the free trial was never used.
+  proUntil        DateTime?
   createdAt       DateTime       @default(now())
   products        Product[]
   sellers         Seller[]
@@ -106,6 +108,8 @@ model Product {
   brand           String?
   model           String?
   priceEtb        Int
+  // The lowest price the seller accepts. Private: compared in code, never sent to a model or a shopper.
+  minPriceEtb     Int?
   condition       String
   specs           Json                         @default("{}")
   description     String?
@@ -143,7 +147,8 @@ model OrderRequest {
   telegramUserId String
   shopperName    String?
   quantity       Int      @default(1)
-  priceEtb       Int? // listed unit price when the request was made
+  priceEtb       Int? // unit price when the request was made
+  listedPriceEtb Int? // set only when the agent agreed to a lower price
   message        String?
   status         String   @default("pending") // pending | under_review | confirmed | rejected | cancelled
   sellerNote     String?
@@ -166,6 +171,11 @@ model Conversation {
   escalationReason String?
   summary          String? // the agent's own memory of the conversation
   pendingOrder     Json? // what the agent asked the shopper to confirm
+  // Bargaining: the lowest price this shopper was told, for which listed price, and after how many tries.
+  offerEtb         Int?
+  offerListedEtb   Int?
+  offerRounds      Int          @default(0)
+  offerAt          DateTime?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @default(now()) @updatedAt
   messages         Message[]

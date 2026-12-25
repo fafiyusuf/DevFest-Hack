@@ -71,6 +71,7 @@ export default function Orders() {
                           {order.quantity} × {order.priceEtb === null ? t("activity.noPrice") : etb(order.priceEtb)}
                           {order.priceEtb !== null && order.quantity > 1 && <span className="font-semibold"> = {etb(order.priceEtb * order.quantity)}</span>}
                         </p>
+                        {order.listedPriceEtb !== null && <p className="text-sm font-medium text-emerald">{t("s.ord.negotiated", { price: etb(order.listedPriceEtb) })}</p>}
                         <p className="text-sm text-muted">
                           {order.shopperName ?? t("s.shopper")}, {timeAgo(order.createdAt).toLowerCase()}
                         </p>

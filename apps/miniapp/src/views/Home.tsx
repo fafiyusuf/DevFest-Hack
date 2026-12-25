@@ -20,6 +20,16 @@ const FILTERS: { label: TextKey; test: (product: Product) => boolean }[] = [
   { label: "filter.new", test: (product) => product.condition === "new" },
 ];
 
+/** Pro shops take turns: one product per shop, then the next, and another shop starts every hour. */
+function featuredFrom(products: Product[]) {
+  const shops = new Map<string, Product[]>();
+  for (const product of products) if (product.shop.pro && product.available !== false) shops.set(product.shop.id, [...(shops.get(product.shop.id) ?? []), product]);
+  const lists = [...shops.values()];
+  const first = lists.length ? Math.floor(Date.now() / 3_600_000) % lists.length : 0;
+  const turns = [...lists.slice(first), ...lists.slice(0, first)];
+  return Array.from({ length: 8 }, (_, round) => turns.flatMap((list) => list.slice(round, round + 1))).flat().slice(0, 8);
+}
+
 export default function Home() {
   const { go, sendToAssistant } = useShared();
   const [need, setNeed] = useState("");
@@ -32,6 +42,7 @@ export default function Home() {
   const shops = useLoad(api.shops, "shops");
   const ranges = useLoad(api.priceRanges, "ranges");
 
+  const featured = useMemo(() => featuredFrom(products.data ?? []), [products.data]);
   const categories = useMemo(() => [...new Set(products.data?.map((product) => product.category))], [products.data]);
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -116,6 +127,22 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
         {isPreview && <p className="mb-4 rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">{t("home.preview")}</p>}
+
+        {featured.length > 0 && !active && !category && (
+          <section aria-labelledby="featured" className="mb-6">
+            <h2 id="featured" className="text-xl font-bold">
+              {t("home.featured")}
+            </h2>
+            <p className="text-[13px] text-muted">{t("home.featuredText")}</p>
+            <ul className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6">
+              {featured.map((product) => (
+                <li key={product.id} className="flex w-44 shrink-0 *:w-full sm:w-52">
+                  <ProductCard product={product} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="listings">
           <div className="flex items-center justify-between gap-3">

@@ -49,7 +49,8 @@ export const notifyOwnerOfOrder = (orderId: string) =>
       product: order.product.name,
       total: etb((order.priceEtb ?? order.product.priceEtb) * order.quantity),
     });
-    await telegram.client.send(shop.ownerTelegramId, order.message ? `${text}\n\n“${order.message}”` : text, {
+    const agreed = order.listedPriceEtb === null ? "" : `\n${t(language, "s.ord.negotiated", { price: etb(order.listedPriceEtb) })}`;
+    await telegram.client.send(shop.ownerTelegramId, `${text}${agreed}${order.message ? `\n\n“${order.message}”` : ""}`, {
       buttons: [
         [
           { text: t(language, "bot.accept"), callback_data: `order:confirmed:${order.id}` },

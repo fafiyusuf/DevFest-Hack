@@ -5,7 +5,7 @@ import { t, type TextKey } from "../../../shared/i18n";
 import { useLoad } from "../../../shared/useLoad";
 import { api, type Recommendation } from "../api";
 import { CompareToggle } from "../components/ProductCard";
-import { Availability, ChannelTag, ErrorNote, ProductImage, SampleTag } from "../components/ui";
+import { Availability, ChannelTag, ErrorNote, ProductImage, SampleTag, MarketNote, ShopName } from "../components/ui";
 import { MAX_COMPARED, useShared } from "../nav";
 import { refresh } from "../searches";
 
@@ -27,8 +27,10 @@ function Pick({ item, best }: { item: Recommendation; best: boolean }) {
           <span className="block leading-snug font-semibold">{product.name}</span>
           <span className="block text-[13px] text-muted">{shortSpecs(product.specs) || t("common.specsNotListed")}</span>
           <span className="block text-[13px] text-muted">
-            {conditionLabel(product.condition)}, {product.shop.name}
+            {conditionLabel(product.condition)}
           </span>
+          <ShopName shop={product.shop} className="mt-1" />
+          <MarketNote product={product} className="mt-0.5" />
           <ChannelTag sourceUrl={product.sourceUrl} className="mt-1" />
           <span className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted">
             <Availability available={product.available} />

@@ -20,6 +20,8 @@ export type Product = {
   confirmedAt?: string;
   /** The public channel post it was published from. */
   sourceUrl?: string | null;
+  /** Only the seller of the product ever gets this. */
+  minPriceEtb?: number | null;
 };
 
 export type OrderStatus = "pending" | "under_review" | "confirmed" | "rejected" | "cancelled";
@@ -39,7 +41,7 @@ export type ThreadProduct = Pick<Product, "id" | "name" | "priceEtb" | "imageUrl
 
 export type ProductInput = Pick<
   Product,
-  "name" | "category" | "brand" | "model" | "priceEtb" | "condition" | "available" | "description" | "specs"
+  "name" | "category" | "brand" | "model" | "priceEtb" | "condition" | "available" | "description" | "specs" | "minPriceEtb"
 >;
 
 /** What a seller sees of their own shop. */
@@ -56,6 +58,8 @@ export type SellerShop = {
   agentEnabled: boolean;
   ownerLanguage: Language;
   isSample: boolean;
+  /** Gebeya Pro. Null when the free trial was never used. */
+  proUntil: string | null;
 };
 
 export type SellerOrder = {
@@ -63,6 +67,8 @@ export type SellerOrder = {
   shopperName: string | null;
   quantity: number;
   priceEtb: number | null;
+  /** Set when the agent agreed to less than this. */
+  listedPriceEtb: number | null;
   message: string | null;
   status: OrderStatus;
   sellerNote: string | null;
