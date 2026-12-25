@@ -38,9 +38,9 @@ export default function ShopOpening({ shopName, channelProblem, onDone }: { shop
   }, []);
 
   return (
-    <main className="fixed inset-0 z-40 mx-auto flex max-w-lg flex-col items-center justify-center overflow-hidden bg-ivory px-6 text-center">
+    <main className="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden bg-ivory px-6 text-center">
       <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
-      <div className={`w-full transition duration-500 ${open ? "" : "translate-y-3 opacity-0"}`} inert={!open}>
+      <div className={`mx-auto w-full max-w-md transition duration-500 ${open ? "" : "translate-y-3 opacity-0"}`} inert={!open}>
         <h1 className="text-3xl font-bold break-words text-forest">{shopName}</h1>
         <p role="status" className="mx-auto mt-2 max-w-xs leading-relaxed">
           {open && t("sell.first")}

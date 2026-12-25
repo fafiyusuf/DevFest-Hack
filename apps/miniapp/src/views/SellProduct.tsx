@@ -68,7 +68,7 @@ export default function SellProduct({ product, post }: { product?: SellerProduct
   return (
     <>
       <TopBar title={t(post ? "sell.review" : product ? "s.prod.edit" : "s.prod.add")} />
-      <form onSubmit={submit} className="space-y-4 p-4">
+      <form onSubmit={submit} className="mx-auto max-w-2xl space-y-4 p-4">
         {post && (
           <>
             <p className="max-h-40 overflow-y-auto rounded-control bg-forest-tint px-3 py-2.5 text-[15px] whitespace-pre-wrap">{post.text}</p>

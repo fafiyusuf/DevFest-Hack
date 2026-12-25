@@ -47,7 +47,7 @@ export default function Sell({ tab }: { tab?: SellTab }) {
   const { canOrder } = useShared();
   if (!canOrder) {
     return (
-      <main className="space-y-4 px-4 pt-4">
+      <main className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
         <Welcome />
         <TelegramOnly />
       </main>
@@ -88,7 +88,7 @@ function Seller({ tab }: { tab?: SellTab }) {
   }
   if (me.data.shop) return <Hub me={me.data} tab={tab ?? "products"} onChange={me.reload} />;
   return (
-    <main className="space-y-4 px-4 pt-4 pb-6">
+    <main className="mx-auto max-w-2xl space-y-4 px-4 pt-4 pb-6">
       <Welcome />
       <ShopForm
         me={me.data}
@@ -259,7 +259,7 @@ export function SellShop() {
   return (
     <>
       <TopBar title={t("s.nav.settings")} />
-      <main className="p-4">
+      <main className="mx-auto max-w-2xl p-4">
         {!me.fresh && <Loading label={t("activity.loading")} />}
         {me.error && <ErrorNote message={me.error} onRetry={me.reload} />}
         {me.fresh && me.data?.shop && (
@@ -293,7 +293,7 @@ function Hub({ me, tab, onChange }: { me: Open; tab: SellTab; onChange: () => vo
   };
 
   return (
-    <main className="px-4 pt-4 pb-6">
+    <main className="mx-auto max-w-4xl px-4 pt-4 pb-6">
       <div className="flex items-center gap-2">
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">{me.shop.name}</h1>
         {me.shop.isSample && <SampleTag />}

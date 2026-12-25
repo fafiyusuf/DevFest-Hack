@@ -141,20 +141,21 @@ export default function ProductDetail({ id }: { id: string }) {
 
   return (
     <>
-      <div className="sticky top-0 z-20 flex h-0 justify-between px-3 *:mt-3">
+      <div className="sticky top-0 z-20 mx-auto flex h-0 max-w-5xl justify-between px-3 *:mt-3 md:px-6">
         <button type="button" onClick={back} aria-label={t("common.back")} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface/90 shadow-card transition duration-150 active:scale-90">
           <ArrowLeft size={20} />
         </button>
         <CompareToggle product={product} />
       </div>
-      <main className="pb-28">
-        <div className="relative">
-          <ProductImage product={product} className="aspect-square max-h-[52dvh] w-full" />
-          {isIllustrative(product.imageUrl) && (
-            <span className="absolute bottom-9 left-4 rounded-full bg-surface/90 px-3 py-1 text-[13px] font-medium">{t("common.illustrative")}</span>
-          )}
-        </div>
-        <div className="relative -mt-6 space-y-5 rounded-t-[28px] bg-ivory px-4 pt-6">
+      <main className="mx-auto max-w-5xl pb-28 md:px-6 md:pt-16">
+        <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-start md:gap-8">
+          <div className="relative md:sticky md:top-20 md:overflow-hidden md:rounded-card md:shadow-card">
+            <ProductImage product={product} className="aspect-square max-h-[52dvh] w-full md:max-h-[70dvh]" />
+            {isIllustrative(product.imageUrl) && (
+              <span className="absolute bottom-9 left-4 rounded-full bg-surface/90 px-3 py-1 text-[13px] font-medium md:bottom-4">{t("common.illustrative")}</span>
+            )}
+          </div>
+          <div className="relative -mt-6 space-y-5 rounded-t-[28px] bg-ivory px-4 pt-6 md:mt-0 md:rounded-none md:bg-transparent md:px-0 md:pt-0">
           <section>
             <p className="flex items-center justify-between gap-3">
               <span className="text-[28px] leading-none font-bold text-forest">{etb(product.priceEtb)}</span>
@@ -210,21 +211,22 @@ export default function ProductDetail({ id }: { id: string }) {
           </section>
 
           {!canOrder && !isPreview && <TelegramOnly />}
-
-          {similar.length > 0 && (
-            <section>
-              <h2 className="text-[17px] font-semibold">{t("product.alternatives")}</h2>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                {similar.map((item) => (
-                  <ProductCard key={item.id} product={item} />
-                ))}
-              </div>
-            </section>
-          )}
+          </div>
         </div>
+
+        {similar.length > 0 && (
+          <section className="mt-6 px-4 md:mt-10 md:px-0">
+            <h2 className="text-[17px] font-semibold">{t("product.alternatives")}</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+              {similar.map((item) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg gap-2 rounded-t-[22px] bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-float">
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg gap-2 rounded-t-[22px] bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-float md:bottom-3 md:rounded-[22px]">
         <button type="button" disabled={!canOrder} onClick={() => go({ name: "ask", product })} className="btn-secondary flex-1 px-2">
           <MessageCircle size={18} className="shrink-0" /> {t("product.ask")}
         </button>

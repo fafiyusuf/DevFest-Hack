@@ -91,16 +91,18 @@ export default function Assistant() {
 
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-3 bg-ivory/90 px-4 backdrop-blur-md">
-        <h1 className="text-xl font-bold">{t("assistant.title")}</h1>
-        {chat.length > 0 && (
-          <button type="button" onClick={() => openSearch(null)} className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-forest">
-            <Plus size={16} /> {t("assistant.new")}
-          </button>
-        )}
+      <header className="sticky top-0 z-20 bg-ivory/90 backdrop-blur-md">
+        <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
+          <h1 className="text-xl font-bold">{t("assistant.title")}</h1>
+          {chat.length > 0 && (
+            <button type="button" onClick={() => openSearch(null)} className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-forest">
+              <Plus size={16} /> {t("assistant.new")}
+            </button>
+          )}
+        </div>
       </header>
 
-      <main className="flex flex-1 flex-col gap-4 px-4 py-4" aria-live="polite">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-4" aria-live="polite">
         {!chat.length && !thinking && (
           <div className="my-auto py-4">
             <span className="grid size-14 place-items-center rounded-card bg-forest-deep text-saffron">
@@ -168,7 +170,7 @@ export default function Assistant() {
       </main>
 
       <div className="sticky bottom-[calc(4.5rem+max(0px,env(safe-area-inset-bottom)-0.75rem))] z-30 bg-linear-to-b from-transparent to-ivory to-35% px-3 pt-4 pb-3">
-        <form onSubmit={submit} className="flex gap-2 rounded-full bg-surface p-1.5 pl-5 shadow-float">
+        <form onSubmit={submit} className="mx-auto flex w-full max-w-3xl gap-2 rounded-full bg-surface p-1.5 pl-5 shadow-float">
           <input
             aria-label={t("assistant.input")}
             value={text}

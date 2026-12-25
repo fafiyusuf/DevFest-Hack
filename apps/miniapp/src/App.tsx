@@ -167,7 +167,7 @@ export default function App() {
   const isTab = tabIndex >= 0;
   return (
     <SharedContext value={shared}>
-      <div className={`mx-auto min-h-dvh max-w-lg bg-ivory ${isTab ? "pb-24" : ""}`}>
+      <div className={`min-h-dvh w-full bg-ivory ${isTab ? "pb-24" : ""}`}>
         {!online && <p role="status" className="bg-gold-tint px-4 py-2.5 text-sm text-gold">{t("common.offline")}</p>}
         <Screen key={language} view={view} />
       </div>

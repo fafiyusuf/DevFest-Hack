@@ -75,15 +75,17 @@ function Conversation({
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar title={shopName} />
-      <div className="flex items-center gap-3 mx-4 rounded-card bg-surface p-2.5 shadow-card">
-        <ProductImage product={product} className="size-11 shrink-0 rounded-control" />
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold">{product.name}</p>
-          <p className="text-sm text-muted">{etb(product.priceEtb)}</p>
+      <div className="mx-auto w-full max-w-3xl px-4">
+        <div className="flex items-center gap-3 rounded-card bg-surface p-2.5 shadow-card">
+          <ProductImage product={product} className="size-11 shrink-0 rounded-control" />
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-semibold">{product.name}</p>
+            <p className="text-sm text-muted">{etb(product.priceEtb)}</p>
+          </div>
         </div>
       </div>
 
-      <main className="flex-1 space-y-4 px-4 py-4" aria-live="polite">
+      <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-4 py-4" aria-live="polite">
         <p className="text-sm text-muted">{t("thread.intro")}</p>
         {messages.map((message) => (
           <Bubble key={message.id} message={message} />
@@ -115,7 +117,7 @@ function Conversation({
             event.preventDefault();
             void submit(text);
           }}
-          className="flex gap-2 rounded-full bg-surface p-1.5 pl-5 shadow-float"
+          className="mx-auto flex w-full max-w-3xl gap-2 rounded-full bg-surface p-1.5 pl-5 shadow-float"
         >
           <input aria-label={t("thread.input")} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} enterKeyHint="send" placeholder={t("thread.placeholder")} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
           <button type="submit" disabled={!text.trim() || Boolean(sending)} aria-label={t("common.send")} className="grid size-12 shrink-0 place-items-center rounded-full bg-saffron text-ink transition duration-150 active:scale-90 disabled:bg-line disabled:text-muted">

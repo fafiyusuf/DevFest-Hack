@@ -66,7 +66,7 @@ export default function Compare() {
   return (
     <>
       <TopBar title={t("compare.title")} />
-      <main className="px-4 pt-4 pb-8">
+      <main className="mx-auto max-w-4xl px-4 pt-4 pb-8">
         <div className="grid gap-3" style={columns}>
           {compared.map((product) => (
             <div key={product.id} className="relative">

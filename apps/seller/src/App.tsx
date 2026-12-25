@@ -165,10 +165,15 @@ function SignedIn() {
   }, [setData]);
 
   const logout = useCallback(async () => {
-    await api.logout().catch(() => {});
+    const ok = await api.logout().then(
+      () => true,
+      () => false,
+    );
     window.location.hash = "";
-    void reload();
-  }, [reload]);
+    // Clearing `me` unmounts Workspace so the effect above resets shop queries without 401 refetches.
+    if (ok) setData(null);
+    else void reload();
+  }, [reload, setData]);
 
   // The bot's /login message opens #login/<token>. The token leaves the address before it is used.
   useEffect(() => {

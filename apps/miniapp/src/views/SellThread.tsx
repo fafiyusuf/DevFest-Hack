@@ -81,8 +81,8 @@ export default function SellThread({ id }: { id: string }) {
           </button>
         )}
       </TopBar>
-      <p className="mx-4 rounded-control bg-surface px-3.5 py-2.5 text-[15px] shadow-card font-semibold">{thread.product.name}</p>
-      <main className="flex-1 space-y-4 px-4 py-4" aria-live="polite">
+      <p className="mx-auto w-[calc(100%-2rem)] max-w-3xl rounded-control bg-surface px-3.5 py-2.5 text-[15px] font-semibold shadow-card">{thread.product.name}</p>
+      <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-4 py-4" aria-live="polite">
         {thread.messages.map((message) => {
           if (message.role === "system") {
             return (
@@ -132,12 +132,14 @@ export default function SellThread({ id }: { id: string }) {
         }}
         className="sticky bottom-0 border-t border-line bg-ivory p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <p className="mb-2 text-[13px] text-muted">{t(thread.status === "seller" ? "s.enq.paused" : "s.enq.pauses")}</p>
-        <div className="flex gap-2">
-          <input aria-label={t("s.enq.reply")} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} enterKeyHint="send" placeholder={t("s.enq.write")} className="field" />
-          <button type="submit" disabled={busy || !text.trim()} aria-label={t("common.send")} className="btn-primary w-12 shrink-0 px-0">
-            <SendHorizontal size={18} />
-          </button>
+        <div className="mx-auto max-w-3xl">
+          <p className="mb-2 text-[13px] text-muted">{t(thread.status === "seller" ? "s.enq.paused" : "s.enq.pauses")}</p>
+          <div className="flex gap-2">
+            <input aria-label={t("s.enq.reply")} value={text} onChange={(event) => setText(event.target.value)} maxLength={1000} enterKeyHint="send" placeholder={t("s.enq.write")} className="field" />
+            <button type="submit" disabled={busy || !text.trim()} aria-label={t("common.send")} className="btn-primary w-12 shrink-0 px-0">
+              <SendHorizontal size={18} />
+            </button>
+          </div>
         </div>
       </form>
     </div>

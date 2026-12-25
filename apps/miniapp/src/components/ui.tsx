@@ -9,12 +9,14 @@ import { useShared } from "../nav";
 export function TopBar({ title, children }: { title: string; children?: ReactNode }) {
   const { back } = useShared();
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 bg-ivory/90 px-2 backdrop-blur-md">
-      <button type="button" onClick={back} aria-label={t("common.back")} className="grid size-11 shrink-0 place-items-center rounded-control">
-        <ArrowLeft size={20} />
-      </button>
-      <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{title}</h1>
-      {children}
+    <header className="sticky top-0 z-20 bg-ivory/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 w-full max-w-4xl items-center gap-1 px-2 sm:px-4">
+        <button type="button" onClick={back} aria-label={t("common.back")} className="grid size-11 shrink-0 place-items-center rounded-control">
+          <ArrowLeft size={20} />
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{title}</h1>
+        {children}
+      </div>
     </header>
   );
 }
@@ -133,7 +135,7 @@ export function Sheet({ title, text, onClose, children }: { title: string; text?
       onClose={onClose}
       onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
       aria-label={title}
-      className="sheet mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface text-ink backdrop:bg-ink/50"
+      className="sheet mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface text-ink backdrop:bg-ink/50 sm:my-auto sm:rounded-[28px]"
     >
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-2">
@@ -165,7 +167,7 @@ export function More({ label, open, children }: { label: string; open?: boolean;
 
 export function CardSkeletons({ label }: { label: string }) {
   return (
-    <div role="status" aria-label={label} className="mt-4 grid grid-cols-2 gap-3">
+    <div role="status" aria-label={label} className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
       {[0, 1, 2, 3].map((item) => (
         <div key={item} className="panel overflow-hidden">
           <div className="skeleton aspect-square" />

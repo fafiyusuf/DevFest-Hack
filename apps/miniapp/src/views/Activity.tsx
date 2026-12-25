@@ -192,7 +192,7 @@ function Tabs({ tab, counts = {}, messages, requests }: { tab?: ActivityTab; cou
   const { searches, replace } = useShared();
   const all = { searches: searches.length, ...counts };
   return (
-    <main className="px-4 pt-4">
+    <main className="mx-auto max-w-3xl px-4 pt-4">
       <h1 className="text-2xl font-bold tracking-tight">{t("activity.title")}</h1>
       <Segments items={TABS.map((id) => ({ id, label: t(`activity.${id}`), count: all[id] }))} active={tab} onChange={(name) => replace({ name: "activity", tab: name })} />
       <div className="pt-4">{!tab ? <Loading label={t("activity.loading")} /> : tab === "searches" ? <Searches /> : tab === "messages" ? messages : requests}</div>

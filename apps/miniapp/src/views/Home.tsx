@@ -71,17 +71,17 @@ export default function Home() {
     <>
       <header className="relative overflow-hidden bg-forest-deep text-ivory">
         <div aria-hidden="true" className="weave animate-weave absolute inset-0 opacity-20 [mask-image:linear-gradient(200deg,black,transparent_65%)]" />
-        <div className="relative px-4 pt-4 pb-6">
+        <div className="relative mx-auto max-w-6xl px-4 pt-4 pb-6 sm:px-6">
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-baseline gap-2 text-[17px] font-bold whitespace-nowrap">
               Gebeya Mini App <span className="text-sm font-medium text-saffron" lang="am">ገበያ</span>
             </p>
             <LanguageSelect className="min-h-11 rounded-full border border-ivory/25 bg-forest px-3 text-sm font-medium text-ivory" />
           </div>
-          <h1 className="mt-7 text-[32px] leading-[1.1] font-bold tracking-tight text-balance">
+          <h1 className="mt-7 max-w-2xl text-[32px] leading-[1.1] font-bold tracking-tight text-balance sm:text-[38px]">
             {displayName ? t("home.titleName", { name: displayName }) : t("home.title")}
           </h1>
-          <form onSubmit={submit} className="mt-5 flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4 shadow-float">
+          <form onSubmit={submit} className="mt-5 flex max-w-2xl items-center gap-2 rounded-full bg-surface p-1.5 pl-4 shadow-float">
             <Sparkles size={20} className="shrink-0 text-forest" aria-hidden="true" />
             <label htmlFor="need" className="sr-only">
               {t("home.describe")}
@@ -100,7 +100,7 @@ export default function Home() {
             </button>
           </form>
           {!isPreview && (
-            <ul className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4" aria-label={t("home.examples")}>
+            <ul className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label={t("home.examples")}>
               {EXAMPLES.map((example) => (
                 <li key={example} className="shrink-0">
                   <button type="button" onClick={() => ask(t(example))} className="min-h-11 rounded-full border border-ivory/25 bg-forest/80 px-4 text-sm font-medium whitespace-nowrap transition duration-150 active:scale-[0.97]">
@@ -114,7 +114,7 @@ export default function Home() {
         <div className="tibeb animate-weave" />
       </header>
 
-      <main className="px-4 pt-5">
+      <main className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
         {isPreview && <p className="mb-4 rounded-control bg-gold-tint px-3 py-2.5 text-sm text-gold">{t("home.preview")}</p>}
 
         <section aria-labelledby="listings">
@@ -128,7 +128,7 @@ export default function Home() {
             </button>
           </div>
           {categories.length > 1 && (
-            <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+            <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
               {["", ...categories].map((item) => (
                 <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className="chip max-w-44 truncate">
                   {item || t("s.enq.all")}
@@ -156,7 +156,7 @@ export default function Home() {
               )}
             </Empty>
           )}
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
             {visible.slice(0, 4).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
