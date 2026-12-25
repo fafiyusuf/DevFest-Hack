@@ -69,7 +69,8 @@ export class GeminiRoute implements ModelRoute {
         systemInstruction: system,
         responseMimeType: "application/json",
         responseJsonSchema: schema,
-        thinkingConfig: { thinkingLevel: fast ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW },
+        // Only the lite models accept MINIMAL. The larger one refuses the whole request.
+        thinkingConfig: { thinkingLevel: fast && this.model.includes("lite") ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW },
       },
     });
     this.count(response);

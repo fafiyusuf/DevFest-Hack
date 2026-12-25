@@ -114,9 +114,9 @@ export class FailoverProvider implements AiProvider {
 export function defaultProvider(): AiProvider | null {
   const gemini = (model: string) => env.geminiApiKeys.map((key, index) => new GeminiRoute(`Gemini key ${index + 1} (${model})`, key, model));
   const groq = (model: string, handles: "text" | "photos") => env.groqApiKeys.map((key, index) => new GroqRoute(`Groq key ${index + 1} (${model})`, key, model, handles));
-  // The larger model is often free while the quick one is busy.
+  // For quick requests the larger model comes last: when it is busy it hangs, and Groq would never get its turn.
   const larger = env.geminiModel === env.fastModel ? [] : gemini(env.geminiModel);
-  const fast = [...gemini(env.fastModel), ...larger, ...groq(env.groqModel, "text"), ...groq(env.groqVisionModel, "photos")];
+  const fast = [...gemini(env.fastModel), ...groq(env.groqModel, "text"), ...groq(env.groqVisionModel, "photos"), ...larger];
   const thorough = larger.length ? [...larger, ...fast.filter((route) => !larger.includes(route as GeminiRoute))] : fast;
   return fast.length ? new FailoverProvider(thorough, fast) : null;
 }
