@@ -27,3 +27,11 @@ The first lines are the model's notes to itself, followed by a draft, followed b
 **Why our checks missed it.** All 54 automated tests passed, because they talk to a pretend server that accepts any limit. We found it by running the real services with one key broken on purpose: the working key failed too.
 
 **The fix.** The limit is now kept on our side, and a test checks that no short deadline is sent to Google.
+
+## 3. The larger Gemini backup rejected a thinking setting (25 December 2026)
+
+**What the AI coding assistant did.** It reused the Lite model's `MINIMAL` thinking setting for the larger Gemini backup. That model rejected the request with HTTP 400, so it could not serve as a backup.
+
+**How we caught it.** Simulated tests passed. We ran the suggested searches against the real provider and saw the 400 responses in the API log.
+
+**The fix.** Only Lite models receive `MINIMAL`; the larger model receives `LOW` and runs later in the fallback order. A regression test in `apps/api/test/ai.test.ts` checks the settings sent to both models.
